@@ -56,3 +56,7 @@ A aplicação continua sem executar `Database.Migrate` automaticamente. Esta atu
 ## Consumo CSV
 
 A evolução posterior do modelo, incluindo `daily_consumptions`, `monthly_consumptions` e `abc_classification_results`, está documentada em [Consumo e ABC](consumo-e-abc.md). A migration `20261124221329_EnableConsumptionCsvPersistence` acrescenta `consumption_imports` para o histórico de atualizações e `RecordedDays`/`IsComplete` na consolidação mensal, além de permitir valores negativos de consumo. Ela foi aplicada em 24/11/2026, preservando os registros existentes. O histórico de consumo passa a ser persistente e atualizável, sem bloqueio definitivo por competência.
+
+## Preços mensais independentes — 29/11/2026
+
+A migration `20261129132124_SeparateMonthlyPrices` cria `monthly_item_prices` (preço opcional por código e competência, sem depender de consumo ou cadastro) e `financial_imports` (histórico financeiro). Copia os preços mensais existentes sem alterar os dados de consumo. `MonthlyConsumption.UnitPurchasePrice` permanece sincronizado pelos serviços para compatibilidade. Veja [as regras atuais](importacao-mensal-conjunta.md).

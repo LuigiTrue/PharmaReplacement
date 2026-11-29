@@ -15,8 +15,9 @@ O projeto mantém a base de registro de estoque, DANFEs e autenticação. As imp
 | `PdfStorageService` | scoped | Persiste o espelho, atualiza saldos, inativa itens ausentes e remove saldos/lotes obsoletos. |
 | `StockDataState` | singleton | Notifica a consulta de estoque após importações bem-sucedidas. |
 | `ThemeState` | scoped | Mantém a seleção de tema da interface. |
-| `ConsumptionImportService` | `IConsumptionImportService`, scoped | Reconstrói o diário, associa os preços informados por código, mantém a prévia e confirma o fechamento em uma transação. |
-| `SectorConsumptionImportService` | `ISectorConsumptionImportService`, scoped | Resolve o custo histórico por código: preço positivo único ou ponderação setorial; registra exceção se o custo for inviável. |
+| `ConsumptionImportService` | `IConsumptionImportService`, scoped | Importa somente o diário, cadastra produtos ausentes, calcula médias e consolida consumo em uma transação independente. |
+| `MonthlyPriceImportService` | `IMonthlyPriceImportService`, scoped | Importa preços mensais independentemente do consumo, atualiza os valores unitários e mantém histórico financeiro. |
+| `SectorConsumptionImportService` | `ISectorConsumptionImportService`, scoped | Resolve o custo histórico por código: preço positivo único ou ponderação setorial; devolve preço null com aviso se o custo for indisponível. |
 | `LoadingOperationState` | scoped | Coordena o bloqueio visual e as mensagens de operações demoradas no circuito atual. |
 
 Os serviços de dados usam `IDbContextFactory<AppDbContext>` diretamente. Os repositórios sem consumidores e seus registros no DI foram removidos.
@@ -43,4 +44,4 @@ Foram adicionados nove serviços e suas interfaces para análise de consumo, ABC
 
 O inventário completo de interfaces, assinaturas, DTOs e limitações do modelo está em [Contratos dos serviços analíticos](contratos-servicos-analiticos.md). A importação de consumo e suas regras de cobertura, atualização e valores negativos estão detalhadas em [Consumo e ABC](consumo-e-abc.md).
 
-Para competências encerradas, a evolução do importador exige diário e setorial, prévia sem gravação e confirmação explícita. O fluxo parcial do mês corrente permanece separado. Veja [Importação mensal conjunta](importacao-mensal-conjunta.md) para preços informados, médias com três casas, reimportações, bloqueio da interface e limitações de rastreabilidade.
+Consumo e preços são importados independentemente nas abas Consumo e Financeiro, com prévia e confirmação próprias, inclusive em competências encerradas. Veja [Importações independentes](importacao-mensal-conjunta.md) para as regras vigentes.

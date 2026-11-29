@@ -1,5 +1,7 @@
 # Contratos dos serviços analíticos
 
+**Atualização de 29/11/2026:** o contrato conjunto foi retirado. Consumo e preços possuem `PrepareImportAsync`, `ConfirmImportAsync` e `DiscardPreview` independentes; preços utilizam `IMonthlyPriceImportService`. Ambos retornam `MonthlyImportPreviewDto`. A importação diária também aceita meses encerrados, cadastra itens ausentes e ignora divergências de unidade. Falta de preço não bloqueia consumo nem financeiro: o valor é `null`. Consulte [as regras atuais](importacao-mensal-conjunta.md); referências ao fechamento conjunto abaixo são históricas.
+
 Os serviços analíticos foram criados inicialmente como contratos para desenvolvimento incremental. Desde 24/11/2026, `ConsumptionImportService` implementa leitura e validação de CSV, consolidação mensal, persistência transacional e consulta do histórico, ligado aos cards de consumo. Os demais serviços analíticos continuam sem implementação de negócio. Os detalhes do fluxo estão em [Consumo e ABC](consumo-e-abc.md).
 
 ## Organização e injeção de dependência
@@ -37,7 +39,7 @@ Os DTOs estão no namespace `RepyPharma.Models.Analytics`. São reutilizados os 
 | [InventoryAnalysisDtos.cs](../Models/Analytics/InventoryAnalysisDtos.cs) | `InventoryAnalysisQueryDto`, `ItemsOverviewDto`, `ItemAnalysisDto`, `AbcXyzMatrixCellDto`, `AbcXyzMatrixDto`, `ConsumptionAlertDto`, `FinancialConsumptionSummaryDto` |
 | [PurchasePlanningDtos.cs](../Models/Analytics/PurchasePlanningDtos.cs) | `PurchasePlanningParametersDto`, `PurchaseRequirementDto`, `StockCoverageDto`, `ReorderPointDto`, `SafetyStockDto`, `PurchasePlanningDto`, `PurchasePlanningSummaryDto` |
 | [ConsumptionDataQualityDtos.cs](../Models/Analytics/ConsumptionDataQualityDtos.cs) | `ConsumptionDataCoverageDto`, `MissingConsumptionPeriodDto`, `InsufficientHistoryItemDto`, `DataQualitySummaryDto`, `LastConsumptionImportDto` |
-| [CombinedConsumptionImportDtos.cs](../Models/Analytics/CombinedConsumptionImportDtos.cs) | Progresso, linhas de preço, preço por produto, prévia, resultados e erros da importação conjunta. |
+| [SectorConsumptionDtos.cs](../Models/Analytics/SectorConsumptionDtos.cs) | Progresso, linhas de preço, preço por produto, prévia, resultados e erros da importação conjunta. |
 | [ConsumptionImportDtos.cs](../Models/Analytics/ConsumptionImportDtos.cs) | `ConsumptionImportOptionsDto`, `ConsumptionImportIssueDto`, `ConsumptionImportValidationDto`, `ConsumptionImportResultDto` |
 | [ConsumptionAggregationDtos.cs](../Models/Analytics/ConsumptionAggregationDtos.cs) | `MonthlyAggregationRequestDto`, `ConsumptionAggregationStatusDto` |
 

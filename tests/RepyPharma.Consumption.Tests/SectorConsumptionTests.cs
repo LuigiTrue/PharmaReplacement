@@ -9,7 +9,7 @@ public class SectorConsumptionTests
     [Fact]
     public async Task CopiesRawPriceRegardlessOfQuantitiesTotalsUnitsAndDates()
     {
-        using var input = Csv(CombinedConsumptionTests.Sector("inválido", "valor inválido", "data inválida", "CAIXA", price: "5,2775"));
+        using var input = Csv(MonthlyPriceImportTests.Sector("inválido", "valor inválido", "data inválida", "CAIXA", price: "5,2775"));
         var result = await CombinedTestServices.Sector().ProcessSectorConsumptionCsvAsync(input, "s.csv");
         Assert.Equal(5.2775m, Assert.Single(result.Products).UnitPurchasePrice);
         Assert.Equal(5.2775m, Assert.Single(result.Records).UnitValue);
@@ -19,8 +19,8 @@ public class SectorConsumptionTests
     [Fact]
     public async Task RepeatedPricesAcrossSectorsAndRepeatedHeadersAreAccepted()
     {
-        var first = CombinedConsumptionTests.Sector(price: "2,1234");
-        var second = CombinedConsumptionTests.Sector("-700", "900000", "10/2025", "FRASCO", price: "2,1234")
+        var first = MonthlyPriceImportTests.Sector(price: "2,1234");
+        var second = MonthlyPriceImportTests.Sector("-700", "900000", "10/2025", "FRASCO", price: "2,1234")
             .Replace("Setor:,997,", "Setor:,998,");
         using var input = Csv(first + second + "Obs: observação,,,,,,\n");
         var result = await CombinedTestServices.Sector().ProcessSectorConsumptionCsvAsync(input, "s.csv");
@@ -32,7 +32,7 @@ public class SectorConsumptionTests
     [Fact]
     public async Task ZeroPricesAreIgnoredWhenThereIsOneDistinctPositivePrice()
     {
-        using var input = Csv(CombinedConsumptionTests.Sector(price: "0") + CombinedConsumptionTests.Sector(price: "2,0001"));
+        using var input = Csv(MonthlyPriceImportTests.Sector(price: "0") + MonthlyPriceImportTests.Sector(price: "2,0001"));
         var report = await CombinedTestServices.Sector().ProcessSectorConsumptionCsvAsync(input, "s.csv");
         Assert.Empty(report.Issues);
         Assert.Equal(2.0001m, Assert.Single(report.Products).UnitPurchasePrice);
@@ -46,7 +46,7 @@ public class SectorConsumptionTests
     [InlineData("0,0000001", "UnitPricePrecision")]
     public async Task InvalidPricesAreNeverConvertedRoundedOrMadeAbsolute(string price, string errorCode)
     {
-        using var input = Csv(CombinedConsumptionTests.Sector(price: price));
+        using var input = Csv(MonthlyPriceImportTests.Sector(price: price));
         var report = await CombinedTestServices.Sector().ProcessSectorConsumptionCsvAsync(input, "s.csv");
         Assert.Contains(report.Issues, i => i.Code == errorCode);
         Assert.Null(Assert.Single(report.Products).UnitPurchasePrice);
@@ -92,10 +92,10 @@ public class SectorConsumptionTests
     [Fact]
     public async Task DistinctPositivePricesUseAllPositivePriceRowsAndExcludeZeroPriceMovements()
     {
-        var text=CombinedConsumptionTests.Sector("1","10",price:"10")
-            +CombinedConsumptionTests.Sector("1","10",price:"10")
-            +CombinedConsumptionTests.Sector("3","60",price:"20")
-            +CombinedConsumptionTests.Sector("1000","99999",price:"0");
+        var text=MonthlyPriceImportTests.Sector("1","10",price:"10")
+            +MonthlyPriceImportTests.Sector("1","10",price:"10")
+            +MonthlyPriceImportTests.Sector("3","60",price:"20")
+            +MonthlyPriceImportTests.Sector("1000","99999",price:"0");
         using var input=Csv(text);
         var report=await CombinedTestServices.Sector().ProcessSectorConsumptionCsvAsync(input,"s.csv");
         Assert.Empty(report.Issues);Assert.Equal(16m,Assert.Single(report.Products).UnitPurchasePrice);
@@ -104,8 +104,8 @@ public class SectorConsumptionTests
     [Fact]
     public async Task FinancialOperandsKeepTheirDecimalPrecisionUntilTheFinalDivision()
     {
-        using var input=Csv(CombinedConsumptionTests.Sector("0,1","0,0000004",price:"0,000004")
-            +CombinedConsumptionTests.Sector("0,1","0,0000004",price:"0,000005"));
+        using var input=Csv(MonthlyPriceImportTests.Sector("0,1","0,0000004",price:"0,000004")
+            +MonthlyPriceImportTests.Sector("0,1","0,0000004",price:"0,000005"));
         var report=await CombinedTestServices.Sector().ProcessSectorConsumptionCsvAsync(input,"s.csv");
         Assert.Empty(report.Issues);Assert.Equal(0.000004m,Assert.Single(report.Products).UnitPurchasePrice);
     }
@@ -116,7 +116,7 @@ public class SectorConsumptionTests
     [InlineData("2","2","-1","-2","0")]
     public async Task WeightedCalculationPreservesReturnSigns(string q1,string v1,string q2,string v2,string expectedText)
     {
-        using var input=Csv(CombinedConsumptionTests.Sector(q1,v1,price:"1")+CombinedConsumptionTests.Sector(q2,v2,price:"2"));
+        using var input=Csv(MonthlyPriceImportTests.Sector(q1,v1,price:"1")+MonthlyPriceImportTests.Sector(q2,v2,price:"2"));
         var report=await CombinedTestServices.Sector().ProcessSectorConsumptionCsvAsync(input,"s.csv");
         var expected=decimal.Parse(expectedText,System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
         if(expected>0){Assert.Empty(report.Issues);Assert.Equal(expected,Assert.Single(report.Products).UnitPurchasePrice);}
@@ -132,12 +132,12 @@ public class SectorConsumptionTests
     [InlineData("1","0,00000001","1","0,00000001","UnitPricePrecision")]
     [InlineData("1","9999999999999999999999999999","1","9999999999999999999999999999","InvalidWeightedPrice")]
     [InlineData("1","79228162514264337593543950335","1","1","UnitPriceArithmeticFailure")]
-    public async Task InfeasibleWeightedCalculationProducesAProcessingException(string q1,string v1,string q2,string v2,string expectedCode)
+    public async Task InfeasibleWeightedCalculationReturnsNullWithWarning(string q1,string v1,string q2,string v2,string expectedCode)
     {
-        using var input=Csv(CombinedConsumptionTests.Sector(q1,v1,price:"1")+CombinedConsumptionTests.Sector(q2,v2,price:"2"));
+        using var input=Csv(MonthlyPriceImportTests.Sector(q1,v1,price:"1")+MonthlyPriceImportTests.Sector(q2,v2,price:"2"));
         var logger=new CapturingLogger();
         var report=await new RepyPharma.Services.Import.SectorConsumptionImportService(logger).ProcessSectorConsumptionCsvAsync(input,"s.csv");
-        Assert.Contains(report.Issues,i=>i.Code==expectedCode && i.ItemCode=="138" && i.Severity==AnalysisSeverity.Error);
+        Assert.Contains(report.Issues,i=>i.Code==expectedCode && i.ItemCode=="138" && i.Severity==AnalysisSeverity.Warning);
         Assert.Null(Assert.Single(report.Products).UnitPurchasePrice);
         Assert.Single(logger.Exceptions);
     }

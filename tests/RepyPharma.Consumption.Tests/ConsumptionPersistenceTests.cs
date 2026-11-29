@@ -15,7 +15,7 @@ public class ConsumptionPersistenceTests : IClassFixture<ConsumptionDatabase>
     private readonly ConsumptionDatabase _database;
     public ConsumptionPersistenceTests(ConsumptionDatabase database) => _database = database;
     private ConsumptionImportService Service(TimeProvider? clock = null) => new(_database,
-        NullLogger<ConsumptionImportService>.Instance, clock ?? new FixedClock(Now), CombinedTestServices.Sector(), CombinedTestServices.Options());
+        NullLogger<ConsumptionImportService>.Instance, clock ?? new FixedClock(Now), CombinedTestServices.Options());
     private async Task<ConsumptionImportResultDto> Import(string text, DateOnly? month = null, TimeProvider? clock = null)
     {
         using var stream = Csv(text);
@@ -99,32 +99,32 @@ public class ConsumptionPersistenceTests : IClassFixture<ConsumptionDatabase>
     }
 
     [PostgresFact]
-    public async Task UnknownProductRejectsEntireImportWithoutWritingKnownProduct()
+    public async Task UnknownProductIsCreatedBeforeConsumptionInTheSameTransaction()
     {
         await _database.ClearAsync();
         await Seed();
         var result = await Import(Report(15) + Report(15, code: "999"));
-        Assert.Equal(ConsumptionOperationStatus.Failed, result.Status);
-        Assert.Contains(result.Issues, i => i.Code == "UnknownItem" && i.ItemCode == "999");
+        Assert.Equal(ConsumptionOperationStatus.Completed, result.Status);
         await using var context = _database.CreateDbContext();
-        Assert.Empty(await context.DailyConsumptions.ToArrayAsync());
-        Assert.Empty(await context.MonthlyConsumptions.ToArrayAsync());
-        Assert.Empty(await context.ConsumptionImports.ToArrayAsync());
+        Assert.Equal(2, await context.Items.CountAsync());
+        Assert.Equal(30, await context.DailyConsumptions.CountAsync());
+        Assert.Equal(2, await context.MonthlyConsumptions.CountAsync());
+        Assert.Single(await context.ConsumptionImports.ToArrayAsync());
     }
 
     [PostgresFact]
-    public async Task UnitMismatchAndIncompleteUpdatePreservePreviousData()
+    public async Task UnitMismatchIsIgnoredAndIncompleteUpdatePreservesPreviousData()
     {
         await _database.ClearAsync();
         await Seed();
         await Import(Report(15, quantity: 2));
         var wrongUnit = await Import(Report(15, unit: "CAIXA", quantity: 9));
-        Assert.Equal(ConsumptionOperationStatus.Failed, wrongUnit.Status);
-        Assert.Contains(wrongUnit.Issues, i => i.Code == "UnitMismatch");
+        Assert.Equal(ConsumptionOperationStatus.Completed, wrongUnit.Status);
         Assert.Equal(ConsumptionOperationStatus.Failed, (await Import(Report(14, quantity: 9))).Status);
         await using var context = _database.CreateDbContext();
-        Assert.All(await context.DailyConsumptions.ToListAsync(), d => Assert.Equal(2, d.Quantity));
-        Assert.Single(await context.ConsumptionImports.ToListAsync());
+        Assert.All(await context.DailyConsumptions.ToListAsync(), d => Assert.Equal(9, d.Quantity));
+        Assert.Equal("RESMA", (await context.Items.SingleAsync()).Unit);
+        Assert.Equal(2, await context.ConsumptionImports.CountAsync());
     }
 
     [PostgresFact]
@@ -204,7 +204,7 @@ public sealed class ConsumptionDatabase : IDbContextFactory<AppDbContext>, IAsyn
     public async Task ClearAsync()
     {
         await using var context = CreateDbContext();
-        await context.Database.ExecuteSqlRawAsync("TRUNCATE daily_consumptions, monthly_consumptions, consumption_imports, items RESTART IDENTITY CASCADE");
+        await context.Database.ExecuteSqlRawAsync("TRUNCATE monthly_item_prices, financial_imports, daily_consumptions, monthly_consumptions, consumption_imports, items RESTART IDENTITY CASCADE");
     }
     public async Task DisposeAsync()
     {

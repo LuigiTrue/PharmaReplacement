@@ -118,8 +118,8 @@ public sealed class SectorConsumptionImportService(ILogger<SectorConsumptionImpo
             }
             catch (UnitPriceProcessingException ex)
             {
-                logger.LogError(ex, "Falha no custo mensal do produto {ProductCode}: {Code}.", ex.ProductCode, ex.Code);
-                Issue(issues, ex.Code, ex.Message, group.First().RowNumber, group.Key);
+                logger.LogWarning(ex, "Preço indisponível do produto {ProductCode}: {Code}.", ex.ProductCode, ex.Code);
+                issues.Add(new() { Code = ex.Code, Message = ex.Message + " O valor mensal será registrado como indisponível (null).", RowNumber = group.First().RowNumber, ItemCode = group.Key, Severity = AnalysisSeverity.Warning });
             }
             products.Add(new()
             {

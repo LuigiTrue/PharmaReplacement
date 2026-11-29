@@ -430,6 +430,30 @@ namespace RepyPharma.Migrations
                     b.ToTable("danfes", (string)null);
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.FinancialImportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("ReferenceMonth")
+                        .HasColumnType("date");
+
+                    b.Property<string>("SourceFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportedAt");
+
+                    b.ToTable("financial_imports", (string)null);
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.Item", b =>
                 {
                     b.Property<int>("Id")
@@ -551,6 +575,39 @@ namespace RepyPharma.Migrations
                             t.HasCheckConstraint("CK_monthly_consumptions_unit_purchase_price", "\"UnitPurchasePrice\" IS NULL OR \"UnitPurchasePrice\" >= 0");
 
                             t.HasCheckConstraint("CK_monthly_consumptions_year", "\"Year\" BETWEEN 1 AND 9999");
+                        });
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.MonthlyItemPrice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ProductCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateOnly>("ReferenceMonth")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("UnitPurchasePrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductCode", "ReferenceMonth")
+                        .IsUnique();
+
+                    b.ToTable("monthly_item_prices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_monthly_item_prices_month", "EXTRACT(DAY FROM \"ReferenceMonth\") = 1");
+
+                            t.HasCheckConstraint("CK_monthly_item_prices_price", "\"UnitPurchasePrice\" IS NULL OR \"UnitPurchasePrice\" >= 0");
                         });
                 });
 

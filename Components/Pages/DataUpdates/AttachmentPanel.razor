@@ -5,7 +5,7 @@
     </div>
     <ol class="du-upload-steps"><li class="is-active"><span>1</span> Selecionar arquivos</li><li class="@(HasFiles ? "is-active" : null)"><span>2</span> Conferir referência</li><li><span>3</span> Atualizar dados</li></ol>
     @Files
-    <div class="du-confirmation-summary"><div><span>Tipo de atualização</span><strong>@KindLabel(Kind)</strong></div><div><span>@(Kind == ImportKind.Consumption ? "Competência selecionada" : "Data de referência")</span><strong>@ReferenceLabel</strong></div></div>
+    <div class="du-confirmation-summary"><div><span>Tipo de atualização</span><strong>@KindLabel(Kind)</strong></div><div><span>@(Kind != ImportKind.Stock ? "Competência selecionada" : "Data de referência")</span><strong>@ReferenceLabel</strong></div></div>
     <p class="du-notice"><i class="bi bi-info-circle" aria-hidden="true"></i>@Notice</p>
     <div class="du-attachment-actions"><span>@ActionHint</span><div><button type="button" class="du-secondary-button" disabled="@Busy" @onclick="() => OnCancel.InvokeAsync()">Cancelar</button>@Actions</div></div>
     @Results
@@ -24,6 +24,6 @@
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public RenderFragment? Results { get; set; }
     private ElementReference _heading;
-    private string ReferenceLabel => Kind == ImportKind.Consumption ? ReferenceDate.ToString("MMMM/yyyy", Br) : ReferenceDate.ToString("dd/MM/yyyy", Br);
+    private string ReferenceLabel => Kind != ImportKind.Stock ? ReferenceDate.ToString("MMMM/yyyy", Br) : ReferenceDate.ToString("dd/MM/yyyy", Br);
     protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) await _heading.FocusAsync(); }
 }

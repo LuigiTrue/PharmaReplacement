@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using CsvHelper;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -17,7 +16,6 @@ public partial class ConsumptionImportService(
     IDbContextFactory<AppDbContext> contextFactory,
     ILogger<ConsumptionImportService> logger,
     TimeProvider clock,
-    ISectorConsumptionImportService sectorImporter,
     IOptions<ConsumptionReportsImportOptions> reportOptions) : IConsumptionImportService
 {
     private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
@@ -34,11 +32,6 @@ public partial class ConsumptionImportService(
     public async Task<ConsumptionImportResultDto> ImportDailyConsumptionAsync(Stream csvStream, string fileName,
         ConsumptionImportOptionsDto? options = null, CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Brasilia).DateTime);
-        if (options?.ReferenceMonth is { } reference && new DateOnly(reference.Year, reference.Month, 1) < new DateOnly(today.Year, today.Month, 1))
-            return new() { SourceFileName = Path.GetFileName(fileName), Status = ConsumptionOperationStatus.Failed,
-                Issues = [new() { Code = "BothReportsRequired", Severity = AnalysisSeverity.Error,
-                    Message = "Competências encerradas exigem os relatórios diário e setorial, prévia e confirmação conjunta. O envio diário isolado é reservado ao mês atual." }] };
         var parsed = await ReadAndValidateAsync(csvStream, fileName, options, cancellationToken);
         if (parsed.Result.Status != ConsumptionOperationStatus.Pending) return parsed.Result;
         try
@@ -84,7 +77,7 @@ public partial class ConsumptionImportService(
     };
 
     private async Task<ParsedImport> ReadAndValidateAsync(Stream stream, string fileName, ConsumptionImportOptionsDto? options,
-        CancellationToken cancellationToken, bool closedMonthly = false)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
         var issues = new List<ConsumptionImportIssueDto>();
@@ -109,8 +102,6 @@ public partial class ConsumptionImportService(
             var month = new DateOnly(reference.Year, reference.Month, 1);
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Brasilia).DateTime);
             var currentMonth = new DateOnly(today.Year, today.Month, 1);
-            if (closedMonthly && month >= currentMonth)
-                AddIssue(issues, "OpenMonthlyPeriod", "O fechamento conjunto exige uma competência encerrada. Para o mês atual, utilize o fluxo parcial existente.");
             if (month > currentMonth)
                 AddIssue(issues, "FutureMonth", "Não é possível importar consumo de uma competência futura.");
             var end = month == currentMonth ? today : month.AddDays(DateTime.DaysInMonth(month.Year, month.Month) - 1);
@@ -211,6 +202,8 @@ public partial class ConsumptionImportService(
             AddIssue(issues, "InvalidProduct", "Código numérico, descrição e unidade são obrigatórios.", row, item: code);
             return null;
         }
+        if (code.Length > 50 || description.Length > 255 || unit.Length > 100)
+            AddIssue(issues, "ProductFieldLength", "Código, descrição ou unidade excedem o tamanho permitido para cadastro.", row, item: code);
         var quantities = new Dictionary<int, decimal>();
         foreach (var (index, day) in header.Days)
         {
@@ -218,7 +211,7 @@ public partial class ConsumptionImportService(
             if (quantity.HasValue) quantities.Add(day, quantity.Value);
         }
         var total = header.Total < 0 ? null : ParseQuantity(Field(fields, header.Total), row, "Total", code, issues);
-        var average = header.Average < 0 ? null : ParseQuantity(Field(fields, header.Average), row, "Média", code, issues);
+        decimal? average = header.Average >= 0 && CsvReportFormat.TryDecimal(Field(fields, header.Average), out var reportedAverage) ? reportedAverage : null;
         return new(code, description, unit, row, quantities, total, average);
     }
 
@@ -237,14 +230,13 @@ public partial class ConsumptionImportService(
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!products.TryGetValue(row.Code, out var blocks)) products[row.Code] = blocks = [];
-            if (blocks.Count > 0 && (blocks[0].Description != row.Description || blocks[0].Unit != row.Unit))
-                AddIssue(issues, "ProductMetadataMismatch", "Descrição ou unidade divergente entre blocos do produto.", row.Row, item: row.Code);
+            if (blocks.Count > 0 && (blocks[0].Description != row.Description))
+                AddIssue(issues, "ProductMetadataMismatch", "Descrição divergente entre blocos do produto.", row.Row, item: row.Code);
             blocks.Add(row);
         }
         foreach (var (code, blocks) in products)
         {
-            if (blocks.Where(b => b.Total.HasValue).Select(b => b.Total).Distinct().Skip(1).Any() ||
-                blocks.Where(b => b.Average.HasValue).Select(b => b.Average).Distinct().Skip(1).Any())
+            if (blocks.Where(b => b.Total.HasValue).Select(b => b.Total).Distinct().Skip(1).Any())
                 AddIssue(issues, "ConflictingReportTotals", "Valores consolidados divergentes entre linhas do mesmo produto; comparação indisponível.", item: code);
         }
         return products;
@@ -307,7 +299,8 @@ public partial class ConsumptionImportService(
                 // No mês em andamento, a média representa somente os dias disponíveis, sem zeros futuros.
                 AverageDailyConsumption = CalculateDailyAverage(total, days),
                 ReportedTotalQuantity = ConsistentValue(blocks.Select(b => b.Total)),
-                ReportedAverageDailyConsumption = ConsistentValue(blocks.Select(b => b.Average))
+                ReportedAverageDailyConsumption = blocks.Select(b => b.Average).Where(a => a.HasValue)
+                    .OrderByDescending(a => Math.Abs(CalculateDailyAverage(total, days) / 2m - a!.Value / 2m)).FirstOrDefault()
             };
         }).ToList();
 
@@ -330,46 +323,47 @@ public partial class ConsumptionImportService(
                 AddIssue(issues, "MonthlyTotalMismatch", $"Total calculado {record.TotalQuantity.ToString(Br)}; Soul MV {total.ToString(Br)}. " +
                     "Os registros diários foram preservados; pequenas diferenças podem resultar de arredondamento.",
                     item: record.SoulMvProductCode, severity: AnalysisSeverity.Warning);
-            if (record.ReportedAverageDailyConsumption is { } average && record.AverageDailyConsumption!.Value != decimal.Round(average, 3, MidpointRounding.AwayFromZero))
+            if (record.ReportedAverageDailyConsumption is { } average && (average > record.AverageDailyConsumption!.Value + 1m || average < record.AverageDailyConsumption.Value - 1m))
                 AddIssue(issues, "MonthlyAverageMismatch", $"Média calculada sobre os dias disponíveis {record.AverageDailyConsumption.Value.ToString(Br)}; Soul MV {average.ToString(Br)}.",
                     item: record.SoulMvProductCode, severity: AnalysisSeverity.Warning);
         }
     }
 
-    private async Task PersistAsync(ParsedImport parsed, CancellationToken cancellationToken,
-        PreparedMonthlyImport? combined = null, IProgress<ConsumptionImportProgressDto>? progress = null)
+    private async Task PersistAsync(ParsedImport parsed, CancellationToken cancellationToken)
     {
-        var issues = (List<ConsumptionImportIssueDto>)parsed.Result.Issues;
         var period = parsed.Result.ConsumptionPeriod!;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Brasilia).DateTime);
+        var requiredThrough = period.StartDate.Year == today.Year && period.StartDate.Month == today.Month
+            ? today : period.StartDate.AddMonths(1).AddDays(-1);
+        if (requiredThrough != period.EndDate)
+            throw new InvalidOperationException("A cobertura exigida mudou desde a prévia. Processe o relatório atualizado.");
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var lockMonth = period.StartDate.Year * 12 + period.StartDate.Month;
         await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({1380997443}, {lockMonth})", cancellationToken);
         var codes = parsed.Monthly.Select(m => m.SoulMvProductCode!).ToArray();
-        var items = await context.Items.AsNoTracking().Where(i => codes.Contains(i.Code)).ToDictionaryAsync(i => i.Code, cancellationToken);
+        // Serialize catalog creation across competencies as items.Code is globally unique.
+        await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(1380997444)", cancellationToken);
+        var items = await context.Items.Where(i => codes.Contains(i.Code)).ToDictionaryAsync(i => i.Code, cancellationToken);
         foreach (var product in parsed.Monthly)
         {
-            if (!items.TryGetValue(product.SoulMvProductCode!, out var item))
-                AddIssue(issues, "UnknownItem", "Produto não cadastrado. Cadastre ou confira o código Soul MV antes de importar.", item: product.SoulMvProductCode);
-            else if (Label(item.Unit) != Label(product.Unit!))
-                AddIssue(issues, "UnitMismatch", $"Unidade do cadastro '{item.Unit}' difere da unidade do relatório '{product.Unit}'. Não foi feita conversão automática.", item: product.SoulMvProductCode);
-            else if (combined is not null && (!combined.Catalog.TryGetValue(item.Code, out var validated)
-                || validated.Id != item.Id || validated.Unit != Label(item.Unit)))
-                AddIssue(issues, "CatalogChanged", "O cadastro do produto mudou após a prévia. Processe novamente os relatórios.", item: item.Code);
+            var code = product.SoulMvProductCode!;
+            if (items.ContainsKey(code)) continue;
+            var item = new Item { Code = code, Name = product.Description!, Unit = product.Unit!,
+                CreatedAt = clock.GetUtcNow().UtcDateTime };
+            context.Items.Add(item);
+            items.Add(code, item);
         }
-        if (HasErrors(issues)) { parsed.Result.Status = ConsumptionOperationStatus.Failed; return; }
-
+        await context.SaveChangesAsync(cancellationToken);
         var ids = items.Values.Select(i => i.Id).ToArray();
-        var dailyQuery = context.DailyConsumptions.Where(d => d.Date >= period.StartDate && d.Date <= period.EndDate);
-        var monthlyQuery = context.MonthlyConsumptions.Where(m => m.Year == period.StartDate.Year && m.Month == period.StartDate.Month);
-        var existingDaily = await (combined is null ? dailyQuery.Where(d => ids.Contains(d.ItemId)) : dailyQuery).ToListAsync(cancellationToken);
-        var existingMonthly = await (combined is null ? monthlyQuery.Where(m => ids.Contains(m.ItemId)) : monthlyQuery).ToListAsync(cancellationToken);
-        if (combined is not null) ValidatePreviousMonthlyCoverage(ids, existingDaily, existingMonthly, period, issues);
-        if (HasErrors(issues)) { parsed.Result.Status = ConsumptionOperationStatus.Failed; return; }
+        var existingDaily = await context.DailyConsumptions.Where(d => ids.Contains(d.ItemId)
+            && d.Date >= period.StartDate && d.Date <= period.EndDate).ToListAsync(cancellationToken);
+        var existingMonthly = await context.MonthlyConsumptions.Where(m => ids.Contains(m.ItemId)
+            && m.Year == period.StartDate.Year && m.Month == period.StartDate.Month).ToListAsync(cancellationToken);
+        var prices = await context.MonthlyItemPrices.AsNoTracking().Where(v => codes.Contains(v.ProductCode)
+            && v.ReferenceMonth == period.StartDate).ToDictionaryAsync(v => v.ProductCode, v => v.UnitPurchasePrice, cancellationToken);
 
-        progress?.Report(new("Registrando consumo diário..."));
         await SaveDailyConsumptionsAsync(context, parsed.Daily, items, existingDaily, cancellationToken);
-        progress?.Report(new("Consolidando informações mensais..."));
         // Reconsulta o diário efetivamente gravado dentro da mesma transação, antes de consolidar.
         var persisted = await context.DailyConsumptions.AsNoTracking().Where(d => ids.Contains(d.ItemId)
             && d.Date >= period.StartDate && d.Date <= period.EndDate).ToListAsync(cancellationToken);
@@ -383,9 +377,7 @@ public partial class ConsumptionImportService(
             monthly.RecordedDays = itemDays.Length;
             monthly.IsComplete = itemDays.Length == DateTime.DaysInMonth(monthly.Year, monthly.Month);
         }
-        progress?.Report(new("Registrando consumo mensal..."));
-        await SaveMonthlyConsumptionsAsync(context, parsed.Monthly, items, existingMonthly, combined?.Prices, cancellationToken);
-        progress?.Report(new("Finalizando atualização..."));
+        await SaveMonthlyConsumptionsAsync(context, parsed.Monthly, items, existingMonthly, prices, cancellationToken);
         var importedAt = clock.GetUtcNow();
         context.ConsumptionImports.Add(new()
         {
@@ -396,9 +388,9 @@ public partial class ConsumptionImportService(
         await transaction.CommitAsync(cancellationToken);
         parsed.Result.Status = ConsumptionOperationStatus.Completed;
         parsed.Result.CompletedAt = importedAt;
-        logger.LogInformation("Consumo de {Month} gravado até {Through}. Importação {ImportId}. Diário {DailyFile}, setorial {SectorFile}.",
+        logger.LogInformation("Consumo de {Month} gravado até {Through}. Importação {ImportId}. Diário {DailyFile}.",
             period.StartDate.ToString("MM/yyyy", Br), period.EndDate.ToString("dd/MM/yyyy", Br), parsed.Result.ImportId,
-            parsed.Result.SourceFileName, combined?.SectorFileName);
+            parsed.Result.SourceFileName);
     }
 
     private static async Task SaveDailyConsumptionsAsync(AppDbContext context, List<DailyConsumptionDto> daily,
@@ -432,24 +424,10 @@ public partial class ConsumptionImportService(
             entity.AverageDailyConsumption = value.AverageDailyConsumption!.Value;
             entity.RecordedDays = value.RecordedDays;
             entity.IsComplete = value.IsComplete;
-            // O fechamento conjunto substitui inclusive preços antigos por null quando não há custo confiável.
-            // O fluxo parcial anterior continua preservando o preço já informado.
-            if (prices is not null) entity.UnitPurchasePrice = prices[value.SoulMvProductCode!];
+            // Consumo nunca altera preços importados pelo fluxo financeiro.
+            if (prices is not null && prices.TryGetValue(value.SoulMvProductCode!, out var price)) entity.UnitPurchasePrice = price;
         }
         await context.SaveChangesAsync(token);
-    }
-
-    private static void ValidatePreviousMonthlyCoverage(int[] incoming, List<DailyConsumption> daily,
-        List<MonthlyConsumption> monthly, DateRangeDto period, List<ConsumptionImportIssueDto> issues)
-    {
-        var previous = daily.Select(d => d.ItemId).Concat(monthly.Select(m => m.ItemId)).ToHashSet();
-        if (previous.Count == 0) return;
-        if (!previous.SetEquals(incoming))
-            AddIssue(issues, "ReimportProductSetChanged", "O conjunto de produtos difere da competência já gravada. Nenhum registro será excluído ou combinado silenciosamente; regularize o conjunto antes de confirmar.");
-        var expected = Enumerable.Range(1, DateTime.DaysInMonth(period.StartDate.Year, period.StartDate.Month)).ToHashSet();
-        if (previous.Any(id => !daily.Where(d => d.ItemId == id).Select(d => d.Date.Day).ToHashSet().SetEquals(expected))
-            || monthly.Any(m => !m.IsComplete || m.RecordedDays != expected.Count))
-            AddIssue(issues, "ReimportCoverageChanged", "O histórico anterior tem cobertura diferente de um fechamento completo. É necessário regularizá-lo antes de substituir a competência.");
     }
 
     private static bool HasErrors(IEnumerable<ConsumptionImportIssueDto> issues) => issues.Any(i => i.Severity >= AnalysisSeverity.Error);

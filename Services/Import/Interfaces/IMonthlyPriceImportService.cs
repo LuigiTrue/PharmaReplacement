@@ -1,0 +1,10 @@
+using RepyPharma.Models.Analytics;
+namespace RepyPharma.Services.Import.Interfaces;
+
+public interface IMonthlyPriceImportService
+{
+    Task<MonthlyImportPreviewDto> PrepareImportAsync(Stream stream, string fileName, DateOnly referenceMonth, CancellationToken cancellationToken = default);
+    Task<ConsumptionImportResultDto> ConfirmImportAsync(Guid validationId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ConsumptionImportResultDto>> GetImportsAsync(CancellationToken cancellationToken = default);
+    void DiscardPreview(Guid validationId);
+}

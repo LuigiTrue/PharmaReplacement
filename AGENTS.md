@@ -3,7 +3,8 @@
 ## Project Overview
 - RepyPharma is an ASP.NET Core Blazor Server app targeting `.NET 8`.
 - UI uses Razor components under `Components/` and Microsoft Fluent UI components.
-- The retained domain covers stock item registration, batches, locations, balances, invoice registration, and user authentication. Previous consumption and replenishment logic has been removed for a future redesign.
+- The domain covers stock, invoices, authentication, daily/monthly consumption and independent monthly price imports. Legacy replenishment was removed; analytical services remain contracts without business implementation.
+- Read `docs/importacao-mensal-conjunta.md` for current independent consumption/financial rules; the filename reflects an older workflow.
 - Services are registered in `Program.cs`; keep dependency registration there when adding new app services.
 
 ## Repository Layout
@@ -26,7 +27,7 @@ dotnet build
 dotnet run
 ```
 
-There is currently no dedicated test project in the repository. If tests are added, prefer `dotnet test` from this root.
+Tests are in `tests/RepyPharma.Consumption.Tests`; run `dotnet test` from this root. PostgreSQL integration requires `CONSUMPTION_TEST_CONNECTION` pointing to a test instance; fixtures create and remove randomly named databases.
 
 ## Coding Guidelines
 - Preserve nullable reference type safety and implicit using conventions from `RepyPharma.csproj`.

@@ -12,7 +12,7 @@ namespace RepyPharma.Consumption.Tests;
 public class ConsumptionImportTests
 {
     internal static readonly DateTimeOffset Now = new(2026, 11, 15, 12, 0, 0, TimeSpan.Zero);
-    private readonly ConsumptionImportService _service = new(new NoDatabaseFactory(), NullLogger<ConsumptionImportService>.Instance, new FixedClock(Now), CombinedTestServices.Sector(), CombinedTestServices.Options());
+    private readonly ConsumptionImportService _service = new(new NoDatabaseFactory(), NullLogger<ConsumptionImportService>.Instance, new FixedClock(Now), CombinedTestServices.Options());
 
     internal static MemoryStream Csv(string text)
     {
@@ -139,7 +139,7 @@ public class ConsumptionImportTests
     public async Task CalendarUsesBrasiliaAtUtcMidnight()
     {
         var clock = new FixedClock(new(2026, 11, 16, 1, 0, 0, TimeSpan.Zero));
-        var service = new ConsumptionImportService(new NoDatabaseFactory(), NullLogger<ConsumptionImportService>.Instance, clock, CombinedTestServices.Sector(), CombinedTestServices.Options());
+        var service = new ConsumptionImportService(new NoDatabaseFactory(), NullLogger<ConsumptionImportService>.Instance, clock, CombinedTestServices.Options());
         using var stream = Csv(Report(15));
         Assert.True((await service.ValidateImportAsync(stream, "consumo.csv", new() { ReferenceMonth = new(2026, 11, 1) })).IsValid);
     }
@@ -157,8 +157,12 @@ public class ConsumptionImportTests
 
     [Theory]
     [InlineData("1,00049", false)]
-    [InlineData("1,0005", true)]
-    public async Task ReportedAverageComparisonUsesExactlyThreeDecimalPlaces(string average, bool mismatch)
+    [InlineData("1,0005", false)]
+    [InlineData("2", false)]
+    [InlineData("2,00001", true)]
+    [InlineData("-0,00001", true)]
+    [InlineData("inválida", false)]
+    public async Task ReportedAverageOnlyWarnsWhenDifferenceExceedsOne(string average, bool mismatch)
     {
         var lines=Block(Enumerable.Range(1,31),"138","RESMA",1).TrimEnd().Split('\n');
         var report=lines[0]+",Média\n"+lines[1]+",\""+average+"\"\n";

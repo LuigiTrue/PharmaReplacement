@@ -19,9 +19,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ConsumptionImportRecord> ConsumptionImports => Set<ConsumptionImportRecord>();
     public DbSet<AbcClassificationResult> AbcClassificationResults => Set<AbcClassificationResult>();
 
+    public DbSet<MonthlyItemPrice> MonthlyItemPrices => Set<MonthlyItemPrice>();
+    public DbSet<FinancialImportRecord> FinancialImports => Set<FinancialImportRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<MonthlyItemPrice>(entity =>
+        {
+            entity.ToTable("monthly_item_prices", table =>
+            {
+                table.HasCheckConstraint("CK_monthly_item_prices_price", "\"UnitPurchasePrice\" IS NULL OR \"UnitPurchasePrice\" >= 0");
+                table.HasCheckConstraint("CK_monthly_item_prices_month", "EXTRACT(DAY FROM \"ReferenceMonth\") = 1");
+            });
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.ProductCode).HasMaxLength(50).IsRequired();
+            entity.Property(p => p.ReferenceMonth).HasColumnType("date");
+            entity.Property(p => p.UnitPurchasePrice).HasPrecision(18, 6);
+            entity.HasIndex(p => new { p.ProductCode, p.ReferenceMonth }).IsUnique();
+        });
+        modelBuilder.Entity<FinancialImportRecord>(entity =>
+        {
+            entity.ToTable("financial_imports");
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.SourceFileName).HasMaxLength(255).IsRequired();
+            entity.Property(p => p.ReferenceMonth).HasColumnType("date");
+            entity.HasIndex(p => p.ImportedAt);
+        });
 
         modelBuilder.Entity<Supplier>(entity =>
         {

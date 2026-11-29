@@ -1,0 +1,10 @@
+namespace RepyPharma.Domain.Entities;
+
+/// <summary>Preço mensal independente da existência de cadastro ou consumo.</summary>
+public class MonthlyItemPrice
+{
+    public long Id { get; set; }
+    public string ProductCode { get; set; } = "";
+    public DateOnly ReferenceMonth { get; set; }
+    public decimal? UnitPurchasePrice { get; set; }
+}

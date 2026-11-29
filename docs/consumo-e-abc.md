@@ -1,5 +1,7 @@
 # Estrutura de consumo e classificação ABC
 
+**Atualização de 29/11/2026:** consumo e preços agora são importados de forma independente. Produtos do diário ausentes são cadastrados automaticamente; divergências de unidade são ignoradas e somente diferenças de média maiores que 1 geram aviso. Preços indisponíveis ficam `null`. As regras vigentes estão em [Importações independentes](importacao-mensal-conjunta.md); os trechos abaixo sobre o fluxo conjunto descrevem a evolução anterior.
+
 As entidades estão em `Domain/Entities` e seus mapeamentos permanecem no `OnModelCreating` de `Data/AppDbContext.cs`, seguindo o padrão do projeto. Foi utilizado o contexto existente, conforme confirmação do usuário.
 
 ## Entidades e unicidade

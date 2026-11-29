@@ -89,6 +89,7 @@ builder.Services.AddOptions<ConsumptionReportsImportOptions>()
     .ValidateOnStart();
 builder.Services.AddScoped<ISectorConsumptionImportService, SectorConsumptionImportService>();
 builder.Services.AddScoped<IConsumptionImportService, ConsumptionImportService>();
+builder.Services.AddScoped<IMonthlyPriceImportService, MonthlyPriceImportService>();
 builder.Services.AddScoped<RepyPharma.Services.Abstractions.LoadingOperationState>();
 builder.Services.AddScoped<IConsumptionAggregationService, ConsumptionAggregationService>();
 

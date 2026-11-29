@@ -25,6 +25,7 @@ public class ConsumptionCardTests
             .AddSingleton<IAuthService>(_ => DispatchProxy.Create<IAuthService, AuthorizedUser>())
             .AddScoped<RepyPharma.Services.Abstractions.LoadingOperationState>()
             .AddSingleton<IConsumptionImportService>(service ?? new())
+            .AddSingleton<IMonthlyPriceImportService>(_ => DispatchProxy.Create<IMonthlyPriceImportService, FinancialStub>())
             .AddSingleton<TimeProvider>(new FixedClock(ConsumptionImportTests.Now)).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
@@ -70,42 +71,37 @@ public class ConsumptionCardTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(8)]
-    [InlineData(11)]
-    public async Task AttachmentUsesCardPeriodAndSuccessfulDatabaseResult(int month)
+    [InlineData(ImportKind.Consumption, "daily", "R_CONS_DIARIO")]
+    [InlineData(ImportKind.Financial, "prices", "R_SAI_SETOR_ESP_CONSO")]
+    public async Task EachPanelRequiresOnlyItsOwnReport(ImportKind kind, string report, string code)
     {
-        var service = new ImportServiceStub();
-        using var component = new CsvAttachment();
-        Set(component, nameof(CsvAttachment.Kind), ImportKind.Consumption);
-        Set(component, nameof(CsvAttachment.ReferenceDate), new DateOnly(2026, month, 1));
-        Set(component, "ConsumptionService", service);
-        Set(component, "Logger", NullLogger<CsvAttachment>.Instance);
-        ConsumptionImportResultDto? completed = null;
-        Set(component, nameof(CsvAttachment.OnImported), EventCallback.Factory.Create<ConsumptionImportResultDto>(this, r => completed = r));
-        Call(component, "SelectFile", new InputFileChangeEventArgs([new BrowserCsv()]));
-        await (Task)Call(component, "ConfirmAsync")!;
-        Assert.Equal(new DateOnly(2026, month, 1), service.ReferenceMonth);
-        Assert.NotNull(completed);
-        Assert.Equal(ConsumptionOperationStatus.Completed, completed.Status);
+        var html = await Render<MonthlyConsumptionReports>(new()
+        {
+            [nameof(MonthlyConsumptionReports.Kind)] = kind,
+            [nameof(MonthlyConsumptionReports.ReferenceMonth)] = new DateOnly(2026, 8, 1)
+        });
+        Assert.Contains($"data-report=\"{report}\"", html);
+        Assert.Contains(code, html);
+        Assert.Equal(1, html.Split("type=\"file\"").Length - 1);
+        Assert.DoesNotContain("Posição de Estoque", System.Net.WebUtility.HtmlDecode(html));
     }
 
     [Fact]
-    public async Task InvalidReportStaysOpenAndDisplaysErrorWithoutSuccessCallback()
+    public async Task FinancialCardsUseTheirOwnPersistentHistory()
     {
-        var service = new ImportServiceStub { Reject = true };
-        using var component = new CsvAttachment();
-        Set(component, nameof(CsvAttachment.ReferenceDate), new DateOnly(2026, 8, 1));
-        Set(component, "ConsumptionService", service);
-        Set(component, "Logger", NullLogger<CsvAttachment>.Instance);
-        var completed = false;
-        Set(component, nameof(CsvAttachment.OnImported), EventCallback.Factory.Create<ConsumptionImportResultDto>(this, _ => completed = true));
-        Call(component, "SelectFile", new InputFileChangeEventArgs([new BrowserCsv()]));
-        await (Task)Call(component, "ConfirmAsync")!;
-        Assert.False(completed);
-        Assert.Contains("dias", Assert.IsType<string>(Get(component, "_error")));
-        Assert.NotNull(Get(component, "_selected"));
+        var imported = new ImportRecord(Guid.NewGuid(), ImportKind.Financial, new(2026, 11, 1), "prices.csv",
+            ConsumptionImportTests.Now, ConsumptionOperationStatus.Completed, "Preços importados");
+        var html = await Render<ConsumptionImport>(new()
+        {
+            [nameof(ConsumptionImport.Kind)] = ImportKind.Financial,
+            [nameof(ConsumptionImport.Today)] = new DateOnly(2026, 11, 16),
+            [nameof(ConsumptionImport.FirstYear)] = 2025,
+            [nameof(ConsumptionImport.CanImport)] = true,
+            [nameof(ConsumptionImport.Imports)] = new[] { imported }
+        });
+        Assert.Contains("prices.csv", html);
+        Assert.Contains("Atualizar relatórios de novembro", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("Preços importados", System.Net.WebUtility.HtmlDecode(html));
     }
 
     [Fact]
@@ -155,18 +151,15 @@ public class ConsumptionCardTests
         }
         public Task<IReadOnlyList<ConsumptionImportResultDto>> GetImportsAsync(CancellationToken cancellationToken = default)
         { ReadHistory = true; return Task.FromResult<IReadOnlyList<ConsumptionImportResultDto>>([]); }
-        public Task<ConsumptionReportsValidationDto> PrepareCombinedImportAsync(Stream? d, string dn, Stream? s, string sn, DateOnly m, IProgress<ConsumptionImportProgressDto>? progress = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<CombinedConsumptionImportResultDto> ConfirmCombinedImportAsync(Guid id, IProgress<ConsumptionImportProgressDto>? progress = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public void DiscardCombinedPreview(Guid id) { }
+        public Task<MonthlyImportPreviewDto> PrepareImportAsync(Stream s, string n, DateOnly m, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ConsumptionImportResultDto> ConfirmImportAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public void DiscardPreview(Guid id) { }
         public Task<ConsumptionImportResultDto?> GetImportResultAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ConsumptionImportValidationDto> ValidateImportAsync(Stream stream, string name, ConsumptionImportOptionsDto? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
-    private sealed class BrowserCsv : IBrowserFile
+    public class FinancialStub : DispatchProxy
     {
-        public string Name => "consumo.csv";
-        public DateTimeOffset LastModified => DateTimeOffset.UnixEpoch;
-        public long Size => 20;
-        public string ContentType => "text/csv";
-        public Stream OpenReadStream(long maxAllowedSize = 512000, CancellationToken cancellationToken = default) => new MemoryStream(Encoding.Latin1.GetBytes("Produto,,Unidade,01\n"));
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name == "GetImportsAsync"
+            ? Task.FromResult<IReadOnlyList<ConsumptionImportResultDto>>([]) : null;
     }
 }
