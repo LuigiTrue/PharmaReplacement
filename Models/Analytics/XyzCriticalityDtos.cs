@@ -15,6 +15,7 @@ public enum XyzCriticality
 /// </summary>
 public class ItemCriticalityDto
 {
+    public int Version { get; set; }
     public ItemReferenceDto Item { get; set; } = new();
     public XyzCriticality? Criticality { get; set; }
 }
@@ -24,6 +25,7 @@ public class ItemCriticalityDto
 /// </summary>
 public class UpdateItemCriticalityDto
 {
+    public int? ExpectedVersion { get; set; }
     public XyzCriticality? Criticality { get; set; }
     public string? Reason { get; set; }
 }

@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using RepyPharma.Domain.Entities;
 using RepyPharma.Components.Pages.DataUpdates;
 using RepyPharma.Infrastructure.Json;
 using RepyPharma.Services.Import;
@@ -92,6 +94,32 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
             Assert.Equal("L001", (await check.Batches.SingleAsync()).BatchNumber);
             Assert.Equal("997", (await check.Locations.SingleAsync()).Code);
             Assert.Empty(await check.DailyConsumptions.ToListAsync());
+        }
+        finally { File.Delete(path); }
+    }
+
+    [PostgresFact]
+    public async Task BothStockImportsKeepTheReviewedUseWhenRefreshingAnExistingItem()
+    {
+        await _database.ClearAsync();
+        await using var db = _database.CreateDbContext();
+        db.Items.Add(new() { Code = "138", Name = "Papel A4", Unit = "RESMA",
+            ItemType = ItemType.OfficeSuppliesAndStationery, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        var state = new StockDataState();
+        await new PdfStorageService(_database, state).SaveAsync([new() { Code = "138", Name = "Papel A4 extra", Unit = "RESMA" }]);
+        var afterPdf = await db.Items.AsNoTracking().SingleAsync();
+        Assert.Equal(ItemType.OfficeSuppliesAndStationery, afterPdf.ItemType);
+        var path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, """[{"Code":"138","Name":"Papel A4 extra branco","Unit":"RESMA"}]""");
+            var json = new JsonImportService(_database, NullLogger<JsonImportService>.Instance, state);
+            Assert.Equal(1, (await json.ImportStockAsync(path)).ItemsUpdated);
+            var afterJson = await db.Items.AsNoTracking().SingleAsync();
+            Assert.Equal(ItemType.OfficeSuppliesAndStationery, afterJson.ItemType);
+            Assert.Equal("Papel A4 extra branco", afterJson.Name);
         }
         finally { File.Delete(path); }
     }

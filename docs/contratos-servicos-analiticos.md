@@ -2,7 +2,7 @@
 
 **Atualização de 29/11/2026:** o contrato conjunto foi retirado. Consumo e preços possuem `PrepareImportAsync`, `ConfirmImportAsync` e `DiscardPreview` independentes; preços utilizam `IMonthlyPriceImportService`. Ambos retornam `MonthlyImportPreviewDto`. A importação diária também aceita meses encerrados, cadastra itens ausentes e ignora divergências de unidade. Falta de preço não bloqueia consumo nem financeiro: o valor é `null`. Consulte [as regras atuais](importacao-mensal-conjunta.md); referências ao fechamento conjunto abaixo são históricas.
 
-Os serviços analíticos foram criados inicialmente como contratos para desenvolvimento incremental. Desde 24/11/2026, `ConsumptionImportService` implementa leitura e validação de CSV, consolidação mensal, persistência transacional e consulta do histórico, ligado aos cards de consumo. Os demais serviços analíticos continuam sem implementação de negócio. Os detalhes do fluxo estão em [Consumo e ABC](consumo-e-abc.md).
+Os serviços analíticos foram criados inicialmente como contratos para desenvolvimento incremental. Desde 24/11/2026, `ConsumptionImportService` implementa leitura e validação de CSV, consolidação mensal, persistência transacional e consulta do histórico, ligado aos cards de consumo. A Análise de Estoque também consulta o consumo, os vencimentos e a criticidade XYZ dos produtos. Os detalhes do fluxo estão em [Consumo e ABC](consumo-e-abc.md).
 
 ## Organização e injeção de dependência
 
@@ -12,7 +12,7 @@ Os sete serviços de análise seguem `Services/Interfaces` e `Services/Implement
 | --- | --- | --- |
 | [IConsumptionAnalysisService](../Services/Interfaces/IConsumptionAnalysisService.cs) | [ConsumptionAnalysisService](../Services/Implementations/ConsumptionAnalysisService.cs) | 9 |
 | [IAbcClassificationService](../Services/Interfaces/IAbcClassificationService.cs) | [AbcClassificationService](../Services/Implementations/AbcClassificationService.cs) | 7 |
-| [IXyzCriticalityService](../Services/Interfaces/IXyzCriticalityService.cs) | [XyzCriticalityService](../Services/Implementations/XyzCriticalityService.cs) | 6 |
+| [IXyzCriticalityService](../Services/Interfaces/IXyzCriticalityService.cs) | [XyzCriticalityService](../Services/Implementations/XyzCriticalityService.cs) | 7 |
 | [IConsumptionForecastService](../Services/Interfaces/IConsumptionForecastService.cs) | [ConsumptionForecastService](../Services/Implementations/ConsumptionForecastService.cs) | 7 |
 | [IInventoryAnalysisService](../Services/Interfaces/IInventoryAnalysisService.cs) | [InventoryAnalysisService](../Services/Implementations/InventoryAnalysisService.cs) | 7 |
 | [IPurchasePlanningService](../Services/Interfaces/IPurchasePlanningService.cs) | [PurchasePlanningService](../Services/Implementations/PurchasePlanningService.cs) | 7 |
@@ -50,8 +50,8 @@ Contratos compartilhados evitam tipos de paginação, intervalo, seleção e ide
 - **Preço mensal:** a propriedade existente é `MonthlyConsumption.UnitPurchasePrice`, e não `UnitProductPrice`. A entidade foi preservada e `MonthlyConsumptionDto` usa o nome real, incluindo sua nulabilidade. Preço desconhecido pode continuar distinto de zero. A importação conjunta ignora preços zero e usa o preço positivo único ou, somente para preços positivos distintos, o quociente dos totais e quantidades setoriais. Ausência de custo válido ou cálculo inviável gera exceção de processamento e bloqueia a confirmação.
 - **Grupo de produtos:** não existe entidade de grupo. Os filtros e os agrupamentos usam o `ItemType` existente, sem adicionar tabelas ou identificadores de grupos fictícios.
 - **Contexto ABC:** consultas e comparações preservam `AnalysisId`. O escopo de classificação atual admite uma execução identificada ou um recorte explícito de período/conjunto. A futura implementação deverá validar esse escopo e evitar misturar classificações de conjuntos diferentes. Paginar um Pareto não deve redefinir o conjunto financeiro da análise.
-- **XYZ manual:** `XyzCriticality` é apenas um enum de contrato em `Models/Analytics`. O modelo atual não possui propriedade/tabela para persistir criticidade. A atualização manual e a verificação de autorização continuam pendentes; não foi criada qualquer classificação automática por consumo.
-- **Auditoria e metadados:** `ConsumptionImportRecord`, na tabela `consumption_imports`, registra as importações de consumo concluídas. Histórico XYZ e histórico de previsões continuam indisponíveis.
+- A aba **Classificação XYZ** lista os produtos ativos. Farmácia e Administração podem atribuir, alterar ou retirar a criticidade. Os demais perfis da Análise de Estoque podem consultá-la.
+- A tabela `item_criticality_changes` registra cada alteração de XYZ com produto, versão, classe anterior e nova, data, usuário e justificativa opcional. A última versão define a classe vigente. Produtos sem alteração registrada iniciam sem classe. O histórico de importações de consumo permanece em `consumption_imports`.
 - **Importação existente:** `IJsonImportService` e `PdfParserService` tratam estoque, não CSV de consumo. Portanto, os novos contratos de consumo são separados e não duplicam esses fluxos. `ConsumptionImportResultDto` não substitui o `ImportResult` existente de estoque.
 - **Streams CSV:** `ValidateImportAsync` e `ImportDailyConsumptionAsync` recebem `Stream`, nome do arquivo e `ReferenceMonth`, definido pelo card. O serviço lê o fluxo com CsvHelper; o chamador continua responsável por posicioná-lo e fechá-lo. A validação isolada não grava dados.
 - **Identificadores de operações:** GUIDs de importações concluídas são persistidos em `consumption_imports`; os contratos de jobs de consolidação continuam reservados para evolução posterior.
@@ -90,6 +90,7 @@ Task<PagedResultDto<AbcClassificationChangeDto>> GetAbcClassificationChangesAsyn
 
 ```csharp
 Task<ItemCriticalityDto?> GetItemCriticalityAsync(int itemId, CancellationToken cancellationToken = default);
+Task<PagedResultDto<ItemCriticalityDto>> GetItemsAsync(ItemFilterDto filter, PageRequestDto pagination, CancellationToken cancellationToken = default);
 Task<PagedResultDto<ItemCriticalityDto>> GetItemsByCriticalityAsync(XyzCriticality criticality, ItemFilterDto filter, PageRequestDto pagination, CancellationToken cancellationToken = default);
 Task<ItemCriticalityDto> UpdateItemCriticalityAsync(int itemId, UpdateItemCriticalityDto request, CancellationToken cancellationToken = default);
 Task<PagedResultDto<ItemCriticalityDto>> GetUnclassifiedItemsAsync(ItemFilterDto filter, PageRequestDto pagination, CancellationToken cancellationToken = default);

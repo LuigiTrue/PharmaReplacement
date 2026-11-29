@@ -1,0 +1,211 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@using RepyPharma.Infrastructure.Identity
+@inject IXyzCriticalityService Service
+@inject ILogger<StockXyzRegister> Logger
+@implements IDisposable
+
+<section class="xyz" aria-labelledby="xyz-title">
+    <header class="xyz-heading">
+        <div>
+            <h2 id="xyz-title">Classificação XYZ</h2>
+            <p>Criticidade dos produtos para a assistência e a operação da farmácia.</p>
+        </div>
+        @if (_counts is not null)
+        {
+            <div class="coverage">
+                <div><span>Catálogo classificado</span><strong>@Classified.ToString("N0", Br) de @Total.ToString("N0", Br)</strong></div>
+                <progress value="@Classified" max="@Math.Max(Total, 1)" aria-label="Produtos classificados"></progress>
+            </div>
+        }
+    </header>
+
+    <div class="xyz-filters" aria-label="Filtrar por classificação">
+        @foreach (var level in Levels)
+        {
+            <button type="button" class="level-card @Tone(level) @(_scope == Key(level) ? "selected" : "")"
+                    aria-pressed="@(_scope == Key(level) ? "true" : "false")" disabled="@_busy" @onclick="() => SetScopeAsync(Key(level))">
+                <span class="letter" aria-hidden="true">@(level?.ToString() ?? "–")</span>
+                <span class="level-text"><span>@Label(level)</span><strong>@(Count(level)?.ToString("N0", Br) ?? "—")</strong></span>
+            </button>
+        }
+    </div>
+
+    <section class="catalog" aria-labelledby="xyz-catalog-title">
+        <header class="catalog-tools">
+            <div><h3 id="xyz-catalog-title">Catálogo de produtos</h3>
+                <p>@(_scope == All ? "Todos os produtos ativos" : Label(ParseScope(_scope)))</p></div>
+            <div class="tools">
+                <button type="button" class="all-filter" aria-pressed="@(_scope == All ? "true" : "false")"
+                        @onclick="() => SetScopeAsync(All)" disabled="@_busy">Todos</button>
+                <form class="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                    <input type="search" aria-label="Nome ou código do produto" placeholder="Nome ou código do produto" @bind="_input" @bind:event="oninput" />
+                    <button type="submit" disabled="@_busy">Buscar</button>
+                </form>
+            </div>
+        </header>
+        @if (_notice is not null) { <p class="feedback" role="status">@_notice</p> }
+        @if (_error is not null)
+        {
+            <p class="feedback error" role="alert">@_error
+                @if (_rows is null) { <button type="button" @onclick="LoadAsync" disabled="@_busy">Tentar novamente</button> }
+            </p>
+        }
+        @if (_rows is null && _error is null)
+        {
+            <p class="empty" role="status">Carregando o catálogo…</p>
+        }
+        else if (_rows?.TotalCount == 0)
+        {
+            <p class="empty">@(_search.Length > 0 ? "Nenhum produto encontrado para a busca." : "Nenhum produto neste filtro.")</p>
+        }
+        else if (_rows is not null)
+        {
+            <ul class="products">
+                @foreach (var row in _rows.Items)
+                {
+                    var item = row.Item;
+                    var editing = _canEdit && _selected?.Item.ItemId == item.ItemId;
+                    <li @key="item.ItemId" class="@(editing ? "editing" : null)">
+                        <div class="product-line">
+                            <div class="product-info"><strong>@item.Name</strong>
+                                <small><span>@item.Code</span> · @ItemTypeLabels.GetLabel(item.ItemType) · @item.Unit</small></div>
+                            <span class="class-tag @Tone(row.Criticality)">@(row.Criticality is { } c ? $"Classe {c}" : "Sem classe")</span>
+                            @if (_canEdit)
+                            {
+                                <button type="button" class="edit-button" aria-expanded="@(editing ? "true" : "false")" disabled="@_busy"
+                                        @onclick="() => Select(editing ? null : row)">@(editing ? "Fechar" : row.Criticality is null ? "Classificar" : "Editar")</button>
+                            }
+                        </div>
+                        @if (editing)
+                        {
+                            <form class="editor" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                                <fieldset disabled="@_busy"><legend>Criticidade de @item.Name</legend>
+                                    <div class="choices">
+                                        @foreach (var level in Classes)
+                                        {
+                                            <label class="choice @Tone(level)">
+                                                <input type="radio" name="xyz-level" value="@level" checked="@(_draft == level)" @onchange="() => _draft = level" />
+                                                <span class="choice-letter">@level</span><span>@Label(level)</span>
+                                            </label>
+                                        }
+                                    </div>
+                                </fieldset>
+                                <label class="reason"><span>Justificativa <small>(opcional)</small></span>
+                                    <textarea rows="2" maxlength="500" disabled="@_busy" @bind="_reason" @bind:event="oninput"></textarea>
+                                </label>
+                                <div class="editor-actions">
+                                    @if (row.Criticality.HasValue)
+                                    {
+                                        <button type="button" class="remove" disabled="@(_busy || _draft is null)" @onclick="() => _draft = null">
+                                            @(_draft is null ? "Sem classe ao salvar" : "Retirar classificação")</button>
+                                    }
+                                    <button type="button" class="edit-button cancel" disabled="@_busy" @onclick="() => Select(null)">Cancelar</button>
+                                    <button type="submit" class="save" disabled="@(_busy || _draft == row.Criticality)">Salvar classificação</button>
+                                </div>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+            <footer class="pager"><span>@_rows.TotalCount.ToString("N0", Br) @(_rows.TotalCount == 1 ? "produto" : "produtos") · Página @_rows.PageNumber de @PageCount</span>
+                @if (PageCount > 1)
+                {
+                    <div><button type="button" disabled="@(_busy || _page == 1)" @onclick="() => PageAsync(_page - 1)">Anterior</button>
+                        <button type="button" disabled="@(_busy || _page >= PageCount)" @onclick="() => PageAsync(_page + 1)">Próxima</button></div>
+                }
+            </footer>
+        }
+    </section>
+</section>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
+    private static readonly XyzCriticality[] Classes = Enum.GetValues<XyzCriticality>();
+    private static readonly XyzCriticality?[] Levels = [null, XyzCriticality.X, XyzCriticality.Y, XyzCriticality.Z];
+    private const string All = "all", Pending = "pending";
+    private readonly CancellationTokenSource _lifetime = new();
+    private CriticalityDistributionDto? _counts;
+    private PagedResultDto<ItemCriticalityDto>? _rows;
+    private ItemCriticalityDto? _selected;
+    private XyzCriticality? _draft;
+    private string _scope = Pending, _input = "", _search = "", _reason = "";
+    private string? _error, _notice;
+    private int _page = 1;
+    private bool _canEdit, _busy;
+    private int Classified => _counts!.XCount + _counts.YCount + _counts.ZCount;
+    private int Total => Classified + _counts!.UnclassifiedCount;
+    private long PageCount => (long)Math.Ceiling(_rows!.TotalCount / (decimal)_rows.PageSize);
+    private static string Key(XyzCriticality? level) => level?.ToString() ?? Pending;
+    private static XyzCriticality? ParseScope(string scope) => Enum.TryParse<XyzCriticality>(scope, out var level) ? level : null;
+    private static string Tone(XyzCriticality? level) => $"tone-{Key(level).ToLowerInvariant()}";
+    private static string Label(XyzCriticality? level) => level switch { XyzCriticality.X => "Baixa criticidade",
+        XyzCriticality.Y => "Média criticidade", XyzCriticality.Z => "Alta criticidade", _ => "A classificar" };
+    private int? Count(XyzCriticality? level) => level switch { XyzCriticality.X => _counts?.XCount,
+        XyzCriticality.Y => _counts?.YCount, XyzCriticality.Z => _counts?.ZCount, _ => _counts?.UnclassifiedCount };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = Authentication is null ? null : (await Authentication).User;
+        _canEdit = user?.IsInRole(AuthRoles.Farmacia) == true || user?.IsInRole(AuthRoles.Admin) == true;
+    }
+
+    private void Select(ItemCriticalityDto? row)
+    {
+        _selected = row;
+        _draft = row?.Criticality;
+        _reason = "";
+        _notice = _error = null;
+    }
+    private Task SetScopeAsync(string scope) { if (_busy) return Task.CompletedTask; _scope = scope; return PageAsync(1); }
+    private Task SearchAsync() { if (_busy) return Task.CompletedTask; _search = _input.Trim(); return PageAsync(1); }
+    private Task PageAsync(int page) { if (_busy) return Task.CompletedTask; _page = page; Select(null); return LoadAsync(); }
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _error = null;
+        _rows = null;
+        var token = _lifetime.Token;
+        try
+        {
+            _counts = await Service.GetCriticalityDistributionAsync(new() { IsActive = true }, token);
+            var filter = new ItemFilterDto { IsActive = true, SearchText = _search };
+            var pagination = new PageRequestDto { PageNumber = _page, PageSize = 10 };
+            _rows = _scope == All ? await Service.GetItemsAsync(filter, pagination, token)
+                : ParseScope(_scope) is { } level ? await Service.GetItemsByCriticalityAsync(level, filter, pagination, token)
+                : await Service.GetUnclassifiedItemsAsync(filter, pagination, token);
+            _page = _rows.PageNumber;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { Logger.LogError(ex, "Falha ao carregar o catálogo XYZ."); _error = "Não foi possível carregar o catálogo."; }
+        finally { _busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!_canEdit || _busy || _selected is not { } row || _draft == row.Criticality) return;
+        _busy = true;
+        _error = _notice = null;
+        var token = _lifetime.Token;
+        try
+        {
+            await Service.UpdateItemCriticalityAsync(row.Item.ItemId, new() { Criticality = _draft, ExpectedVersion = row.Version, Reason = _reason }, token);
+            Select(null);
+            _notice = $"Classificação de {row.Item.Name} salva.";
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (DbUpdateConcurrencyException)
+        {
+            Select(null);
+            await LoadAsync();
+            _notice = "Outro profissional alterou este produto. Consulte a classificação atual antes de editar.";
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or KeyNotFoundException or ArgumentException) { _error = ex.Message; }
+        catch (Exception ex) { Logger.LogError(ex, "Falha ao salvar XYZ do item {ItemId}.", row.Item.ItemId); _error = "Não foi possível salvar a classificação. Tente novamente."; }
+        finally { _busy = false; }
+    }
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

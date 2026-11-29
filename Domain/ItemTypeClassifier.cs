@@ -43,6 +43,14 @@ public static class ItemTypeClassifier
         "VANCOMICINA"
     };
 
+    // O espelho de estoque informa o nome do produto, mas não a natureza de uso revisada.
+    public static ItemType ClassifyForStockUpdate(string itemName, ItemType currentType) => currentType switch
+    {
+        ItemType.CommonMedication or ItemType.Antibiotic or ItemType.HighAlertMedication
+            or ItemType.Controlled or ItemType.Material => Classify(itemName),
+        _ => currentType
+    };
+
     public static ItemType Classify(string itemName)
     {
         var normalizedName = Normalize(itemName);

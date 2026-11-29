@@ -497,6 +497,41 @@ namespace RepyPharma.Migrations
                     b.ToTable("items", (string)null);
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.ItemCriticalityChange", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Criticality")
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
+
+                    b.Property<string>("PreviousCriticality")
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("ItemId", "Version");
+
+                    b.ToTable("item_criticality_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_item_criticality_changes_class", "\"Criticality\" IN ('X', 'Y', 'Z')");
+                        });
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.Location", b =>
                 {
                     b.Property<int>("Id")
@@ -801,6 +836,15 @@ namespace RepyPharma.Migrations
                     b.Navigation("Supplier");
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.ItemCriticalityChange", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.Item", null)
+                        .WithMany("CriticalityChanges")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.MonthlyConsumption", b =>
                 {
                     b.HasOne("RepyPharma.Domain.Entities.Item", "Item")
@@ -849,6 +893,8 @@ namespace RepyPharma.Migrations
                     b.Navigation("AbcClassificationResults");
 
                     b.Navigation("Batches");
+
+                    b.Navigation("CriticalityChanges");
 
                     b.Navigation("DailyConsumptions");
 

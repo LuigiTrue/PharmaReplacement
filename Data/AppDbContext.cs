@@ -8,6 +8,7 @@ namespace RepyPharma.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser, IdentityRole, string>(options)
 {
     public DbSet<Item> Items => Set<Item>();
+    public DbSet<ItemCriticalityChange> ItemCriticalityChanges => Set<ItemCriticalityChange>();
     public DbSet<Batch> Batches => Set<Batch>();
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
@@ -25,6 +26,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<ItemCriticalityChange>(entity =>
+        {
+            entity.ToTable("item_criticality_changes", table =>
+                table.HasCheckConstraint("CK_item_criticality_changes_class", "\"Criticality\" IN ('X', 'Y', 'Z')"));
+            entity.HasKey(c => new { c.ItemId, c.Version });
+            entity.Property(c => c.Criticality).HasConversion<string>().HasMaxLength(1);
+            entity.Property(c => c.PreviousCriticality).HasConversion<string>().HasMaxLength(1);
+            entity.Property(c => c.Reason).HasMaxLength(500);
+            entity.HasOne<Item>().WithMany(i => i.CriticalityChanges).HasForeignKey(c => c.ItemId);
+        });
+
         modelBuilder.Entity<MonthlyItemPrice>(entity =>
         {
             entity.ToTable("monthly_item_prices", table =>

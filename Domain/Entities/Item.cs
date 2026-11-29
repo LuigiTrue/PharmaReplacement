@@ -11,6 +11,7 @@ public class Item
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 
+    public ICollection<ItemCriticalityChange> CriticalityChanges { get; set; } = new List<ItemCriticalityChange>();
     public ICollection<Batch> Batches { get; set; } = new List<Batch>();
     public ICollection<StockBalance> StockBalances { get; set; } = new List<StockBalance>();
     public ICollection<DailyConsumption> DailyConsumptions { get; set; } = new List<DailyConsumption>();

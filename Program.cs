@@ -75,6 +75,9 @@ builder.Services.AddScoped<IUserSettingsService, UserSettingsService>();
 builder.Services.AddScoped<IJsonImportService, JsonImportService>();
 
 // Analytics contracts; business methods are intentionally not implemented yet.
+builder.Services.AddScoped<IStockConsumptionQueryService, StockConsumptionQueryService>();
+builder.Services.AddScoped<IStockExpiryRiskService, StockExpiryRiskService>();
+builder.Services.AddScoped<IStockTransferQueryService, StockTransferQueryService>();
 builder.Services.AddScoped<IConsumptionAnalysisService, ConsumptionAnalysisService>();
 builder.Services.AddScoped<IAbcClassificationService, AbcClassificationService>();
 builder.Services.AddScoped<IXyzCriticalityService, XyzCriticalityService>();

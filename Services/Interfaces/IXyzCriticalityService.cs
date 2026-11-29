@@ -7,6 +7,8 @@ namespace RepyPharma.Services.Interfaces;
 /// </summary>
 public interface IXyzCriticalityService
 {
+    Task<PagedResultDto<ItemCriticalityDto>> GetItemsAsync(ItemFilterDto filter, PageRequestDto pagination, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Consulta a criticidade assistencial e operacional atribuída manualmente ao item.
     /// </summary>

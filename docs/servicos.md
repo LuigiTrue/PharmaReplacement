@@ -40,7 +40,7 @@ A verificação está documentada em `limpeza-projeto.txt`. Nenhuma migration de
 
 ## Contratos analíticos para desenvolvimento incremental
 
-Foram adicionados nove serviços e suas interfaces para análise de consumo, ABC, XYZ manual, projeção, análise gerencial, planejamento de compras, qualidade dos dados, importação CSV e consolidação mensal. Todos estão registrados como `Scoped`. O importador CSV de consumo já implementa validação, persistência e histórico e está ligado aos cards mensais de `/DateUpdates`. Os demais serviços analíticos permanecem sem implementação de negócio.
+Foram adicionados nove serviços e suas interfaces para análise de consumo, ABC, XYZ manual, projeção, análise gerencial, planejamento de compras, qualidade dos dados, importação CSV e consolidação mensal. Todos estão registrados como `Scoped`. O importador CSV de consumo já implementa validação, persistência e histórico e está ligado aos cards mensais de `/DateUpdates`. O serviço `XyzCriticalityService` atende o cadastro de criticidade e o histórico de alterações na Análise de Estoque.
 
 O inventário completo de interfaces, assinaturas, DTOs e limitações do modelo está em [Contratos dos serviços analíticos](contratos-servicos-analiticos.md). A importação de consumo e suas regras de cobertura, atualização e valores negativos estão detalhadas em [Consumo e ABC](consumo-e-abc.md).
 

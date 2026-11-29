@@ -11,10 +11,10 @@ public class PdfStorageService(
 {
     private static readonly Dictionary<string, string> LocationNames = new()
     {
-        { "996", "Almoxarifado" },
+        { Location.WarehouseCode, "Almoxarifado" },
         { "997", "Farmacia Central" },
         { "998", "Farmacia Centro Cirurgico" },
-        { "999", "CAF" },
+        { Location.CafCode, "CAF" },
         { "1059", "Fracionamento" }
     };
 
@@ -61,7 +61,7 @@ public class PdfStorageService(
             {
                 item.Name = produto.Name.Trim();
                 item.Unit = produto.Unit.Trim();
-                item.ItemType = ItemTypeClassifier.Classify(produto.Name);
+                item.ItemType = ItemTypeClassifier.ClassifyForStockUpdate(produto.Name, item.ItemType);
                 item.IsActive = true;
                 item.UpdatedAt = now;
             }
