@@ -21,7 +21,7 @@ public class PdfStorageService(
     private readonly IDbContextFactory<AppDbContext> _dbContextFactory = dbContextFactory;
     private readonly StockDataState _stockDataState = stockDataState;
 
-    public async Task SaveAsync(List<ProductStock> produtos)
+    public async Task SaveAsync(List<ProductStock> produtos, Action<int, int>? progress = null)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync();
         await using var transaction = await context.Database.BeginTransactionAsync();
@@ -33,11 +33,16 @@ public class PdfStorageService(
         var itemsByCode = await context.Items.ToDictionaryAsync(item => item.Code);
         var locationsByCode = await context.Locations.ToDictionaryAsync(location => location.Code);
 
+        var processed = 0;
+        progress?.Invoke(processed, produtos.Count);
         foreach (var produto in produtos)
         {
             var code = produto.Code.Trim();
             if (string.IsNullOrWhiteSpace(code))
+            {
+                progress?.Invoke(++processed, produtos.Count);
                 continue;
+            }
 
             importedItemCodes.Add(code);
 
@@ -150,6 +155,7 @@ public class PdfStorageService(
                     }
                 }
             }
+            progress?.Invoke(++processed, produtos.Count);
         }
 
         var staleBalances = await context.StockBalances.ToListAsync();

@@ -5,3 +5,8 @@
     overflow-x: hidden;
     overflow-y: hidden;
 }
+
+@media (min-width: 721px) {
+    .login-layout { zoom: .8; height: 125dvh; min-height: 125dvh; }
+    .login-layout ::deep .login-container { min-height: 125dvh; }
+}

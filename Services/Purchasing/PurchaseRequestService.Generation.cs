@@ -1,0 +1,112 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using RepyPharma.Data;
+using RepyPharma.Domain.Entities;
+using RepyPharma.Models.Purchasing;
+
+namespace RepyPharma.Services.Purchasing;
+
+public sealed partial class PurchaseRequestService
+{
+    private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+    private static DateOnly LocalDate(DateTimeOffset value) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(value, Brasilia).DateTime);
+    private static string Fingerprint<T>(T value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
+
+    private async Task Generate(AppDbContext db, PurchaseRequest request, PurchaseStage stage, Coverage policy, int? onlyItem)
+    {
+        policy = policy with { Days = Coverage.PurchaseDays, Manual = true, ThirtyDayProjection = true };
+        policy.Validate();
+        var reference = request.Reference;
+        var first = reference.AddDays(-policy.Lag - 364);
+        var month = new DateOnly(reference.Year, reference.Month, 1);
+        var previousMonth = month.AddMonths(-1);
+        var lines = await db.Set<PurchaseLine>().Where(l => l.RequestId == request.Id && l.Section == stage.Section &&
+            (!onlyItem.HasValue || l.ItemId == onlyItem)).ToListAsync();
+        var ids = lines.Select(l => l.ItemId).ToArray();
+        var codes = lines.Select(l => l.Code).ToArray();
+        var days = (await db.DailyConsumptions.AsNoTracking().Where(d => ids.Contains(d.ItemId) && d.Date >= first && d.Date <= reference)
+            .OrderBy(d => d.Date).Select(d => new { d.ItemId, d.Date, d.Quantity }).ToListAsync()).ToLookup(d => d.ItemId);
+        var imports = (await db.ConsumptionImports.Where(i => i.RecordedThrough >= first && i.ReferenceMonth <= month)
+            .OrderBy(i => i.ImportedAt).Select(i => new DiarySource(i.Id, i.SourceFileName, i.ReferenceMonth, i.RecordedThrough, i.ImportedAt)).ToListAsync())
+            .ToLookup(i => i.Month);
+        var availability = new Dictionary<DateOnly,(DateOnly Date, DiarySource? Source)>();
+        for (var day = first; day <= reference; day = day.AddDays(1))
+        {
+            var import = imports[new(day.Year, day.Month, 1)].FirstOrDefault(i => i.Through >= day);
+            var assumed = day.AddDays(policy.Lag);
+            availability[day] = (import != null && LocalDate(import.Imported) > assumed ? LocalDate(import.Imported) : assumed, import);
+        }
+        var stock = (await db.StockBalances.Where(s => ids.Contains(s.ItemId)).OrderBy(s => s.Id)
+            .Select(s => new { s.ItemId, s.Location.Code, s.Batch.BatchNumber, s.Batch.Validity, s.Quantity, s.UpdatedAt })
+            .ToListAsync()).ToLookup(s => s.ItemId);
+        var prices = (await db.MonthlyItemPrices.AsNoTracking()
+            .Where(p => codes.Contains(p.ProductCode) && p.UnitPurchasePrice > 0 &&
+                (p.ReferenceMonth == month || p.ReferenceMonth == previousMonth))
+            .OrderByDescending(p => p.ReferenceMonth)
+            .Select(p => new { p.ProductCode, p.UnitPurchasePrice, p.ReferenceMonth }).ToListAsync())
+            .ToLookup(p => p.ProductCode);
+        var abc = (await db.AbcClassificationResults.Where(a => ids.Contains(a.ItemId) && a.EndDate <= reference)
+            .OrderByDescending(a => a.EndDate).ThenByDescending(a => a.Id)
+            .Select(a => new { a.ItemId, a.Classification, a.AnalysisId, a.StartDate, a.EndDate }).ToListAsync()).ToLookup(a => a.ItemId);
+        var endExclusive = TimeZoneInfo.ConvertTimeToUtc(reference.AddDays(1).ToDateTime(TimeOnly.MinValue), Brasilia);
+        var xyz = (await db.ItemCriticalityChanges.Where(c => ids.Contains(c.ItemId) && c.ChangedAt < endExclusive)
+            .OrderByDescending(c => c.Version).Select(c => new { c.ItemId, c.Criticality, c.Version }).ToListAsync()).ToLookup(c => c.ItemId);
+        var saved = (await db.Set<PurchaseMemory>().Where(m => m.RequestId == request.Id && ids.Contains(m.ItemId))
+            .Select(m => m.ItemId).ToListAsync()).ToHashSet();
+        var catalog = await db.Items.Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.Unit, i.Name }).ToDictionaryAsync(i => i.Id);
+        foreach (var line in lines)
+        {
+            var item = line.ItemId;
+            line.Unit = catalog[item].Unit;
+            line.Name = catalog[item].Name;
+            var observations = days[item].Select(d => new Observation(d.Date, d.Quantity, availability[d.Date].Date, availability[d.Date].Source?.Id)).ToList();
+            var lots = stock[item].Select(s => new Lot(s.Code, s.BatchNumber, DateOnly.FromDateTime(s.Validity), s.Quantity,
+                LocalDate(s.UpdatedAt), Eligible: true)).ToList();
+            var evidence = Read<BuyerEvidence>(line.Evidence);
+            var consumptionSignature = Fingerprint(new { line.Unit, Days = observations.Where(d => d.Available <= reference).Select(d => new { d.Date, d.Quantity }) });
+            var stockSignature = Fingerprint(new { line.Unit, Lots = lots });
+            if (evidence.DailySignature != null && evidence.DailySignature != consumptionSignature) evidence.FinalUse = false;
+            if (!evidence.ReplaceStock && evidence.StockSignature != null && evidence.StockSignature != stockSignature) evidence.StockChecked = false;
+            evidence.StockSignature = stockSignature;
+            evidence.DailySignature = consumptionSignature;
+            line.Evidence = JsonSerializer.Serialize(evidence);
+            var price = prices[line.Code].FirstOrDefault();
+            var calc = PurchaseCalculator.Calculate(reference, policy, evidence, observations, lots, price?.UnitPurchasePrice,
+                price?.ReferenceMonth, abc[item].FirstOrDefault()?.Classification.ToString(), xyz[item].FirstOrDefault()?.Criticality?.ToString());
+            calc.Generated = clock.GetUtcNow();
+            calc.Sources = calc.History.Select(d => availability[d.Date].Source).OfType<DiarySource>().DistinctBy(s => s.Id).ToList();
+            var analysis = abc[item].FirstOrDefault();
+            calc.AbcAnalysis = analysis == null ? null : $"{analysis.AnalysisId} ({analysis.StartDate:dd/MM/yyyy} – {analysis.EndDate:dd/MM/yyyy})";
+            calc.XyzVersion = xyz[item].FirstOrDefault()?.Version;
+            line.Demand = calc.Demand;
+            line.Stock = calc.Stock;
+            line.Incoming = calc.Incoming;
+            line.Suggested = calc.Suggested;
+            line.Price = calc.Price;
+            line.Shortage = calc.Shortage;
+            line.Critical = calc.Xyz == "Z";
+            line.Limited = calc.IncompleteData;
+            if (calc.Suggested is null or 0)
+            {
+                line.Reason = null;
+                line.BeforeAdjustment = null;
+                line.Recheck = false;
+            }
+            if (line.Reason == null) line.Approved = calc.Suggested;
+            else
+            {
+                line.Recheck = true;
+                PurchaseCalculator.ApplyDecisionProjection(calc, line.Approved);
+            }
+
+            var memory = new PurchaseMemory { RequestId = request.Id, ItemId = item };
+            if (saved.Contains(item)) db.Attach(memory);
+            else db.Add(memory);
+            memory.Snapshot = JsonSerializer.Serialize(calc);
+        }
+        if (!onlyItem.HasValue) stage.Policy = JsonSerializer.Serialize(policy);
+        stage.Generated = clock.GetUtcNow();
+        stage.Complete = false;
+    }
+}

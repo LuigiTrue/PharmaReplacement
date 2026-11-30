@@ -1,0 +1,220 @@
+using System.Data;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using RepyPharma.Data;
+using RepyPharma.Domain.Entities;
+using RepyPharma.Models.Purchasing;
+using RepyPharma.Services.Interfaces;
+
+namespace RepyPharma.Services.Purchasing;
+
+public sealed partial class PurchaseRequestService(IDbContextFactory<AppDbContext> factory, TimeProvider clock) : IPurchaseRequestService
+{
+    public async Task<List<RequestSummary>> ListAsync(bool completed)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var totals = from l in db.Set<PurchaseLine>()
+                     where l.Approved > 0
+                     group l by l.RequestId into g
+                     select new { Id = g.Key, Priced = g.Count(l => l.Price.HasValue), Count = g.Count(), Cost = g.Sum(l => l.Price * l.Approved) };
+        return await (from r in db.Set<PurchaseRequest>() where r.Complete == completed
+                      join t in totals on r.Id equals t.Id into costs
+                      from t in costs.DefaultIfEmpty()
+                      orderby r.Created descending
+                      select new RequestSummary(r.Id, r.Description, r.Created, r.Owner, r.Complete,
+                          r.Stages.Count(s => s.Complete), ((int?)t.Priced ?? 0) > 0 ? t.Cost : null, ((int?)t.Priced ?? 0) > 0 && t.Count > t.Priced)).ToListAsync();
+    }
+
+    public async Task<RequestView> OpenAsync(Guid id)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+        var header = await db.Set<PurchaseRequest>().AsNoTracking().Include(r => r.Stages).SingleAsync(r => r.Id == id);
+        var lines = await db.Set<PurchaseLine>().AsNoTracking().Where(l => l.RequestId == id).OrderBy(l => l.Name).ThenBy(l => l.Code).ToListAsync();
+        var referenceMonth = new DateOnly(header.Reference.Year, header.Reference.Month, 1);
+        DateOnly[] months = [referenceMonth.AddMonths(-3), referenceMonth.AddMonths(-2), referenceMonth.AddMonths(-1)];
+        var visibleItems = lines.Where(l => header.Complete ? l.Approved > 0 : l.Suggested > 0).Select(l => l.ItemId).ToArray();
+        // Aggregate the saved observations without transferring each item's full calculation to the grid.
+        var consumption = visibleItems.Length == 0 ? [] : await db.Database.SqlQuery<PurchaseMonthConsumption>($"""
+            SELECT m."ItemId", date_trunc('month', d."Date"::timestamp)::date AS "Month",
+                   count(*)::int AS "Days", sum(d."Quantity") AS "Total"
+            FROM purchase_memories AS m
+            CROSS JOIN LATERAL jsonb_to_recordset(m."Snapshot" -> 'History') AS d("Date" date, "Quantity" numeric)
+            WHERE m."RequestId" = {id} AND m."ItemId" = ANY({visibleItems})
+              AND d."Date" >= {months[0]} AND d."Date" < {referenceMonth}
+            GROUP BY m."ItemId", date_trunc('month', d."Date"::timestamp)::date
+            """).ToListAsync();
+        await tx.CommitAsync();
+        return new(header, lines, months, consumption.ToDictionary(m => (m.ItemId, m.Month)));
+    }
+
+    public async Task CreateAsync(PurchaseRequest request, Coverage[] policies)
+    {
+        if (request.Id == Guid.Empty || string.IsNullOrWhiteSpace(request.Description) || string.IsNullOrWhiteSpace(request.Owner) ||
+            request.Reference.Year is < 1900 or > 9900 || policies.Length != Sections.Names.Length)
+            throw new InvalidOperationException("Informe descrição, responsável, referência válida e cobertura das cinco etapas.");
+        foreach (var p in policies) p.Validate();
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        // Same form token serializes retries, including simultaneous submissions.
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({request.Id.ToString()}, 0))");
+        if (await db.Set<PurchaseRequest>().AnyAsync(r => r.Id == request.Id)) return;
+        var entity = new PurchaseRequest { Id = request.Id, Description = request.Description.Trim(), Owner = request.Owner.Trim(),
+            Reference = request.Reference, Notes = request.Notes.Trim(), Created = clock.GetUtcNow(),
+            Stages = policies.Select((p,i) => new PurchaseStage { Section = i, Policy = JsonSerializer.Serialize(p) }).ToList() };
+        db.Add(entity);
+        var products = await (from i in db.Items.AsNoTracking() where i.IsActive
+                        join c in db.Set<PurchaseProduct>() on i.Id equals c.ItemId into configs
+                        from c in configs.DefaultIfEmpty()
+                        select new { i.Id, i.Code, i.Name, i.Unit, i.ItemType, c.Section, c.Pack, Minimum = (decimal?)c.Minimum }).ToListAsync();
+        foreach (var i in products)
+            db.Add(new PurchaseLine { RequestId = entity.Id, ItemId = i.Id, Code = i.Code, Name = i.Name, Unit = i.Unit,
+                Section = i.Section ?? Sections.FromType(i.ItemType),
+                Evidence = JsonSerializer.Serialize(new BuyerEvidence { Pack = i.Pack, Minimum = i.Minimum ?? 0 }) });
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    private async Task Change(Guid id, int version, Func<AppDbContext, PurchaseRequest, Task> action)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+        var request = await db.Set<PurchaseRequest>().Include(r => r.Stages).SingleAsync(r => r.Id == id);
+        if (request.Complete || request.Version != version)
+            throw new InvalidOperationException("O pedido foi atualizado. Volte à lista e abra a versão salva.");
+        await action(db, request);
+        request.Version++;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    public Task ClassifyAsync(Guid id, int version, int item, int section) => Change(id, version, async (db, r) =>
+    {
+        var stage = r.Stages.Single(s => s.Section == section);
+        var line = await db.Set<PurchaseLine>().SingleAsync(l => l.RequestId == id && l.ItemId == item);
+        if (line.Section >= 0) throw new InvalidOperationException("O produto já tem etapa neste pedido.");
+        var config = await Product(db, item);
+        config.Section = line.Section = section;
+        stage.Complete = false;
+        if (stage.Generated.HasValue)
+        {
+            await db.SaveChangesAsync();
+            await Generate(db, r, stage, Read<Coverage>(stage.Policy), item);
+        }
+    });
+
+    private static async Task<PurchaseProduct> Product(AppDbContext db, int item)
+    {
+        var config = await db.Set<PurchaseProduct>().FindAsync(item);
+        if (config != null) return config;
+        config = new PurchaseProduct { ItemId = item };
+        db.Add(config);
+        return config;
+    }
+
+    public Task GenerateAsync(Guid id, int version, int section, Coverage policy) => Change(id, version,
+        (db, r) => Generate(db, r, r.Stages.Single(s => s.Section == section), policy, null));
+
+    public async Task<PurchaseCalculation> DetailAsync(Guid id, int item, int expectedVersion)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var snapshot = await (from m in db.Set<PurchaseMemory>()
+                              join r in db.Set<PurchaseRequest>() on m.RequestId equals r.Id
+                              where r.Id == id && r.Version == expectedVersion && m.ItemId == item
+                              select m.Snapshot).SingleOrDefaultAsync();
+        if (snapshot == null) throw new InvalidOperationException("A geração mudou. Volte à lista e reabra o pedido.");
+        return Read<PurchaseCalculation>(snapshot);
+    }
+
+    public Task VerifyAsync(Guid id, int version, int item, BuyerEvidence evidence, string actor) => Change(id, version, async (db, r) =>
+    {
+        evidence.Validate(r.Reference);
+        if (string.IsNullOrWhiteSpace(actor)) throw new InvalidOperationException("Responsável pela conferência indisponível.");
+        evidence.By = actor;
+        evidence.At = clock.GetUtcNow();
+        var line = await db.Set<PurchaseLine>().SingleAsync(l => l.RequestId == id && l.ItemId == item);
+        var config = await Product(db, item);
+        var previous = Read<BuyerEvidence>(line.Evidence);
+        if (evidence.Pack != previous.Pack) config.Pack = evidence.Pack;
+        if (evidence.Minimum != previous.Minimum) config.Minimum = evidence.Minimum;
+        line.Evidence = JsonSerializer.Serialize(evidence);
+        var stage = r.Stages.Single(s => s.Section == line.Section);
+        await Generate(db, r, stage, Read<Coverage>(stage.Policy), item);
+    });
+
+    public Task AdjustAsync(Guid id, int version, int item, decimal approved, string reason) => Change(id, version, async (db, r) =>
+    {
+        if (approved < 0 || string.IsNullOrWhiteSpace(reason)) throw new InvalidOperationException("Informe quantidade não negativa e justificativa.");
+        var line = await db.Set<PurchaseLine>().SingleAsync(l => l.RequestId == id && l.ItemId == item);
+        var stage = r.Stages.Single(s => s.Section == line.Section);
+        if (!stage.Generated.HasValue) throw new InvalidOperationException("Gere a etapa antes de revisar.");
+        if (approved > 0 && !(line.Suggested > 0))
+            throw new InvalidOperationException("O produto precisa ter uma necessidade de compra calculada.");
+        var memory = await db.Set<PurchaseMemory>().SingleAsync(m => m.RequestId == id && m.ItemId == item);
+        UpdateQuantity(line, memory, approved, reason.Trim());
+        stage.Complete = false;
+    });
+
+    private static void UpdateQuantity(PurchaseLine line, PurchaseMemory memory, decimal approved, string reason)
+    {
+        if (line.Reason == null) line.BeforeAdjustment = line.Suggested;
+        line.Reason = reason;
+        var calculation = Read<PurchaseCalculation>(memory.Snapshot);
+        PurchaseCalculator.ApplyDecisionProjection(calculation, approved);
+        memory.Snapshot = JsonSerializer.Serialize(calculation);
+        line.Approved = approved;
+        line.Recheck = false;
+    }
+
+    public Task SaveReviewAsync(Guid id, int version, IReadOnlyDictionary<int, decimal> quantities, bool approve) =>
+        Change(id, version, async (db, request) =>
+        {
+            if (request.Stages.Any(s => !s.Generated.HasValue || !Read<Coverage>(s.Policy).ThirtyDayProjection))
+                throw new InvalidOperationException("Recalcule o pedido para aplicar a projeção de 30 dias em todas as categorias.");
+
+            var edits = quantities.Keys.ToArray();
+            if (edits.Length > 0)
+            {
+                var changed = await (from line in db.Set<PurchaseLine>()
+                    join memory in db.Set<PurchaseMemory>() on new { line.RequestId, line.ItemId } equals new { memory.RequestId, memory.ItemId }
+                    where line.RequestId == id && edits.Contains(line.ItemId) && line.Suggested > 0
+                    select new { Line = line, Memory = memory }).ToListAsync();
+                if (changed.Count != edits.Length || quantities.Values.Any(q => q < 0))
+                    throw new InvalidOperationException("Informe quantidades válidas para os produtos com compra sugerida.");
+                foreach (var row in changed)
+                {
+                    UpdateQuantity(row.Line, row.Memory, quantities[row.Line.ItemId], "Quantidade alterada na grade.");
+                    request.Stages.Single(s => s.Section == row.Line.Section).Complete = false;
+                }
+                await db.SaveChangesAsync();
+            }
+
+            if (approve)
+            {
+                if (!await db.Set<PurchaseLine>().AnyAsync(l => l.RequestId == id && l.Suggested > 0 && l.Approved > 0))
+                    throw new InvalidOperationException("Inclua ao menos um produto com quantidade aprovada positiva.");
+                await db.Set<PurchaseLine>().Where(l => l.RequestId == id && l.Recheck)
+                    .ExecuteUpdateAsync(set => set.SetProperty(l => l.Recheck, false));
+                foreach (var stage in request.Stages) stage.Complete = true;
+                request.Complete = true;
+            }
+        });
+
+    public Task FinishAsync(Guid id, int version, int section) => Change(id, version, async (db, r) =>
+    {
+        var stage = r.Stages.Single(s => s.Section == section);
+        if (!stage.Generated.HasValue) throw new InvalidOperationException("Gere a etapa antes de concluir.");
+        var lines = await db.Set<PurchaseLine>().Where(l => l.RequestId == id && l.Section == section).ToListAsync();
+        if (lines.Any(l => l.Recheck || (l.Reason == null && (l.Limited || l.Shortage.HasValue || l.Suggested == null))))
+            throw new InvalidOperationException("Confira as pendências e registre uma decisão ou exclusão justificada.");
+        stage.Complete = true;
+        if (r.Stages.All(s => s.Complete))
+        {
+            if (await db.Set<PurchaseLine>().AnyAsync(l => l.RequestId == id && l.Section < 0))
+                throw new InvalidOperationException("Classifique os produtos pendentes antes de finalizar o pedido.");
+            r.Complete = true;
+        }
+    });
+
+    private static T Read<T>(string json) => JsonSerializer.Deserialize<T>(json)!;
+}

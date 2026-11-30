@@ -1,0 +1,61 @@
+namespace RepyPharma.Domain.Entities;
+
+public class PurchaseRequest
+{
+    public Guid Id { get; set; }
+    public string Description { get; set; } = "";
+    public string Owner { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public DateOnly Reference { get; set; }
+    public DateTimeOffset Created { get; set; }
+    public bool Complete { get; set; }
+    public int Version { get; set; }
+    public List<PurchaseStage> Stages { get; set; } = [];
+}
+
+public class PurchaseStage
+{
+    public Guid RequestId { get; set; }
+    public int Section { get; set; }
+    public string Policy { get; set; } = "{}";
+    public DateTimeOffset? Generated { get; set; }
+    public bool Complete { get; set; }
+}
+
+public class PurchaseLine
+{
+    public Guid RequestId { get; set; }
+    public int ItemId { get; set; }
+    public int Section { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Unit { get; set; } = "";
+    public decimal? Demand { get; set; }
+    public decimal? Stock { get; set; }
+    public decimal? Incoming { get; set; }
+    public decimal? Suggested { get; set; }
+    public decimal? Approved { get; set; }
+    public decimal? Price { get; set; }
+    public DateOnly? Shortage { get; set; }
+    public bool Critical { get; set; }
+    public bool Limited { get; set; }
+    public bool Recheck { get; set; }
+    public string? Reason { get; set; }
+    public decimal? BeforeAdjustment { get; set; }
+    public string Evidence { get; set; } = "{}";
+}
+
+public class PurchaseMemory
+{
+    public Guid RequestId { get; set; }
+    public int ItemId { get; set; }
+    public string Snapshot { get; set; } = "";
+}
+
+public class PurchaseProduct
+{
+    public int ItemId { get; set; }
+    public int? Section { get; set; }
+    public decimal? Pack { get; set; }
+    public decimal Minimum { get; set; }
+}

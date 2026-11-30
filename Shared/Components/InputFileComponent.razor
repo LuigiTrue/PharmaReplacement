@@ -3,8 +3,9 @@
 @inject PdfParserService Parser
 @inject PdfStorageService Storage
 @inject ThemeState ThemeState
+@inject RepyPharma.Services.Abstractions.LoadingOperationState Loading
 
-<div class="@(UseAttachmentLayout ? null : $"update-input-file-shell {(ThemeState.IsDarkMode ? "is-dark" : null)}")">
+<div class="@(UseAttachmentLayout ? "stock-attachment" : $"update-input-file-shell {(ThemeState.IsDarkMode ? "is-dark" : null)}")">
     @if (!UseAttachmentLayout)
     {
     <div class="update-input-heading">
@@ -17,16 +18,16 @@
         <h3>@Title <span class="du-status du-neutral">Obrigatório</span></h3>
     }
 
-    <FluentInputFile Id="@UploadId" Class="@(UseAttachmentLayout ? "du-upload-zone" : "update-input-file")" AnchorId="@SelectionAnchorId" Mode="InputFileMode.SaveToTemporaryFolder" Multiple="false" MaximumFileCount="1"
+    <FluentInputFile Id="@UploadId" Class="@(UseAttachmentLayout ? "stock-attachment-input" : "update-input-file")" AnchorId="@SelectionAnchorId" Mode="InputFileMode.SaveToTemporaryFolder" Multiple="false" MaximumFileCount="1"
                      MaximumFileSize="@(10*1024*1024)" Accept=".pdf" Disabled="@_importing" @bind-ProgressPercent="@ProgressPercent"
-                     OnCompleted="@OnCompletedAsync" Style="@(UseAttachmentLayout ? "height:auto;display:flex;flex-direction:column;gap:10px;padding:28px 16px" : "height:30vh;display:grid;padding:30px")">
+                     OnCompleted="@OnCompletedAsync" Style="@(UseAttachmentLayout ? "height:auto;display:grid;padding:0" : "height:30vh;display:grid;padding:30px")">
         <ChildContent>
             @if (UseAttachmentLayout)
             {
-                <label for="@UploadId" style="display:contents">
+                <label for="@UploadId" class="du-upload-zone">
                     <span class="du-upload-icon"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i></span>
                     <strong>Clique para selecionar o PDF do estoque</strong>
-                    <span class="du-muted" style="font-size:10px">Extensão .pdf · um arquivo · até 10 MB</span>
+                    <span>PDF · Relatório de Conferência dos Lotes · um arquivo · até 10 MB</span>
                 </label>
             }
             else
@@ -64,6 +65,7 @@
     private string? _statusMessage;
     private bool _statusIsError;
     private bool _importing;
+    private RepyPharma.Services.Abstractions.LoadingOperationState.Operation? _stockOperation;
 
     private async Task OnCompletedAsync(IEnumerable<FluentInputFileEventArgs> files)
     {
@@ -81,9 +83,14 @@
             return;
         }
 
+        using var operation = Loading.TryBegin("Validando o PDF de estoque...");
+        if (operation is null) return;
+        _stockOperation = operation;
         _importing = true;
         try
         {
+            await InvokeAsync(StateHasChanged);
+            await Task.Yield();
             await ImportStockMirrorAsync(file.LocalFile.FullName, file.Name);
         }
         catch (Exception ex)
@@ -91,12 +98,12 @@
             _statusIsError = true;
             _statusMessage = ex.Message;
         }
-        finally { _importing = false; }
+        finally { _importing = false; _stockOperation = null; }
     }
 
     private async Task ImportStockMirrorAsync(string filePath, string fileName)
     {
-        var validation = Parser.ValidateStockMirrorPdf(filePath);
+        var validation = await Task.Run(() => Parser.ValidateStockMirrorPdf(filePath));
         if (!validation.IsValid)
         {
             _statusIsError = true;
@@ -104,9 +111,21 @@
             return;
         }
 
-        var produtos = Parser.ParseProducts(filePath);
+        _stockOperation?.Report("Lendo os produtos e lotes do PDF...");
+        var produtos = await Task.Run(() => Parser.ParseProducts(filePath));
 
-        await Storage.SaveAsync(produtos);
+        var lastPercent = -1;
+        await Storage.SaveAsync(produtos, (processed, total) =>
+        {
+            if (total == 0) return;
+            var percent = (int)((long)processed * 100 / total);
+            if (percent == lastPercent && processed != total) return;
+            lastPercent = percent;
+            var message = processed == total
+                ? "Finalizando e confirmando a gravação no banco..."
+                : "Importando produtos e saldos do estoque...";
+            _stockOperation?.Report(message, processed, total);
+        });
         _statusMessage = $"Espelho de estoque importado com {produtos.Count} itens.";
         await OnImported.InvokeAsync(fileName);
     }

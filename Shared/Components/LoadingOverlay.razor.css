@@ -6,3 +6,6 @@
 .global-loading-spinner { width:3rem; height:3rem; border:4px solid #8b5cf633; border-top-color:#8b5cf6; border-radius:50%; animation:loading-rotation .85s linear infinite; }
 @keyframes loading-rotation { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .global-loading-spinner { animation-duration:2.5s; } }
+
+.global-loading-progress { display:flex; flex-direction:column; gap:.5rem; width:100%; min-width:min(22rem,75vw); font-size:.9rem; color:var(--app-text-muted); font-variant-numeric:tabular-nums; }
+.global-loading-progress progress { width:100%; height:.65rem; accent-color:#8b5cf6; }

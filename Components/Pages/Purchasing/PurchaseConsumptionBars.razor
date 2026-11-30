@@ -1,0 +1,43 @@
+@using System.Globalization
+
+<div class="consumption-bars">
+    @foreach (var month in Months)
+    {
+        var data = Consumption.GetValueOrDefault((Line.ItemId, month));
+        var total = data?.Total ?? 0;
+        var value = data == null ? "—" : total.ToString("#,##0.###", Br);
+        var label = data == null ? $"{month.ToString("Y", Br)}, sem registros"
+            : $"{month.ToString("Y", Br)}, {value} {Line.Unit}, {data.Days} de {DateTime.DaysInMonth(month.Year, month.Month)} dias registrados";
+        var bottom = Percent(total < 0 ? _negativeRange + total : _negativeRange);
+        <span class="consumption-month" role="img" aria-label="@label" title="@label">
+            <span aria-hidden="true">@value</span>
+            <span class="bar-track" aria-hidden="true">
+                @if (_negativeRange > 0)
+                {
+                    <span class="bar-baseline" style="bottom:@(Percent(_negativeRange))%"></span>
+                }
+                @if (data != null)
+                {
+                    <span class="bar @(data.Partial ? "partial" : null) @(total == 0 ? "zero" : null)"
+                          style="bottom:@(bottom)%;height:@(Percent(Math.Abs(total)))%"></span>
+                }
+            </span>
+        </span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DateOnly[] Months { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyDictionary<(int, DateOnly), PurchaseMonthConsumption> Consumption { get; set; } = null!;
+    [Parameter, EditorRequired] public PurchaseLine Line { get; set; } = null!;
+    private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
+    private decimal _negativeRange, _range;
+    protected override void OnParametersSet()
+    {
+        var totals = Months.Select(month => Consumption.GetValueOrDefault((Line.ItemId, month))?.Total ?? 0).ToArray();
+        _negativeRange = Math.Max(0, -totals.Min());
+        _range = Math.Max(0, totals.Max()) + _negativeRange;
+    }
+    private string Percent(decimal amount) => (_range == 0 ? 0 : 100 * amount / _range)
+        .ToString("0.###", CultureInfo.InvariantCulture);
+}

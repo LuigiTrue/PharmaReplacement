@@ -1,0 +1,152 @@
+@page "/PedidoCompras"
+@attribute [Authorize(Roles = "Admin,Farmacia,Almoxarifado,Consulta")]
+@using System.Globalization
+@inject IPurchaseRequestService Service
+@inject ILogger<PurchaseOrders> Logger
+
+<PageTitle>Pedido de Compras | RepyPharma</PageTitle>
+
+<div class="orders-module">
+    <header class="orders-header">
+        <div>
+            <div class="orders-eyebrow">GESTÃO HOSPITALAR · COMPRAS</div>
+            <h1><i class="bi bi-cart-check" aria-hidden="true"></i> Pedido de Compras</h1>
+            <p>Prepare e acompanhe os pedidos para lançamento no SOULMV.</p>
+        </div>
+    </header>
+
+    <nav class="orders-tabs" role="tablist" aria-label="Seções de pedido de compras">
+        @for (var index = 0; index < TabNames.Length; index++)
+        {
+            var tab = index;
+            <button type="button" role="tab" id="orders-tab-@tab" aria-controls="orders-panel-@tab"
+                    aria-selected="@(tab == _activeTab ? "true" : "false")"
+                    tabindex="@(tab == _activeTab ? 0 : -1)" class="@(tab == _activeTab ? "is-active" : null)"
+                    @ref="_tabs[tab]" @onclick="() => SelectTabAsync(tab)" @onkeydown="e => NavigateAsync(e, tab)">
+                <i class="bi @TabIcons[tab]" aria-hidden="true"></i>@TabNames[tab]
+            </button>
+        }
+    </nav>
+
+    <section role="tabpanel" id="orders-panel-0" aria-labelledby="orders-tab-0" hidden="@(_activeTab != 0)" tabindex="0">
+        <div class="orders-section-heading">
+            <div><h2>Acompanhamento de Pedidos</h2><p>Consulte as solicitações registradas e seu andamento.</p></div>
+        </div>
+        @if (_loading)
+        {
+            <p class="orders-notice" role="status">Carregando pedidos...</p>
+        }
+        else if (_error)
+        {
+            <div class="orders-notice" role="alert">Não foi possível carregar os pedidos. <button type="button" class="orders-link" @onclick="LoadAsync">Tentar novamente</button></div>
+        }
+        else
+        {
+            <div class="orders-metrics">
+                <article><span><i class="bi bi-clipboard-data" aria-hidden="true"></i> Pedidos registrados</span><strong>@_requests.Count</strong><small>Solicitações internas</small></article>
+                <article><span><i class="bi bi-clock-history orders-amber" aria-hidden="true"></i> Em aberto</span><strong>@_requests.Count(r => !r.Complete)</strong><small>Aguardando conclusão</small></article>
+                <article><span><i class="bi bi-check-circle orders-green" aria-hidden="true"></i> Concluídos</span><strong>@_requests.Count(r => r.Complete)</strong><small>Etapas concluídas</small></article>
+            </div>
+            <div class="orders-card">
+                <div class="orders-card-heading">
+                    <div><h3>Solicitações de compra</h3><p>Pedidos internos registrados no sistema.</p></div>
+                    <span class="orders-status orders-neutral">@Filtered.Count pedido(s)</span>
+                </div>
+                <div class="orders-filters">
+                    <label class="orders-control orders-grow"><span>Buscar pedido ou responsável</span><input type="search" placeholder="Identificação ou responsável" @bind="_search" @bind:event="oninput" /></label>
+                    <label class="orders-control"><span>Situação</span><select @bind="_status"><option value="all">Todos</option><option value="open">Em aberto</option><option value="complete">Concluídos</option></select></label>
+                </div>
+                @if (Filtered.Count == 0)
+                {
+                    <p class="orders-empty">@(_requests.Count == 0 ? "Nenhum pedido registrado." : "Nenhum pedido encontrado para os filtros selecionados.")</p>
+                }
+                else
+                {
+                    <div class="orders-table-scroll"><table class="orders-table"><thead><tr><th>Identificação</th><th>Criação</th><th>Responsável</th><th>Situação</th><th>Etapas</th><th>Valor estimado</th><th></th></tr></thead>
+                        <tbody>@foreach (var order in Filtered)
+                        {
+                            <tr @key="order.Id"><td><strong>@order.Description</strong></td>
+                                <td>@TimeZoneInfo.ConvertTimeBySystemTimeZoneId(order.Created, "America/Sao_Paulo").ToString("dd/MM/yyyy HH:mm", Br)</td>
+                                <td>@order.Owner</td>
+                                <td><span class="orders-status @(order.Complete ? "orders-success" : "orders-warning")">@(order.Complete ? "Concluído" : "Em aberto")</span></td>
+                                <td><progress value="@order.Finished" max="5" aria-label="@($"{order.Finished} de 5 etapas concluídas")"></progress> @order.Finished/5</td>
+                                <td>@(order.Cost?.ToString("C2", Br) ?? "Indisponível") @(order.Partial ? "(parcial)" : "")</td>
+                                <td><button class="orders-link" type="button" @onclick="() => OpenOrder(order.Id)">Abrir</button></td>
+                            </tr>
+                        }</tbody></table></div>
+                }
+            </div>
+        }
+    </section>
+    <section role="tabpanel" id="orders-panel-1" aria-labelledby="orders-tab-1" hidden="@(_activeTab != 1)" tabindex="0">
+        @if (_activeTab == 1)
+        {
+            <PurchaseWorkbench @ref="_workbench" @key="_selectedRequestId" SelectedId="_selectedRequestId" OnChanged="LoadAsync" OnBack="BackToList" />
+        }
+    </section>
+</div>
+
+@code {
+    private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
+    private static readonly string[] TabNames = ["Acompanhamento de Pedidos", "Gerar Pedido de Compras"];
+    private static readonly string[] TabIcons = ["bi-clipboard-data", "bi-cart-plus"];
+    private readonly ElementReference[] _tabs = new ElementReference[2];
+    private List<RequestSummary> _requests = [];
+    private bool _loading = true;
+    private bool _error;
+    private PurchaseWorkbench? _workbench;
+    private int _activeTab;
+    private Guid? _selectedRequestId;
+    private string _search = "";
+    private string _status = "all";
+
+    private List<RequestSummary> Filtered => _requests.Where(r =>
+        (_status == "all" || (_status == "complete") == r.Complete) &&
+        (r.Description.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase) ||
+         r.Owner.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))).ToList();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = false;
+        try
+        {
+            var open = Service.ListAsync(false);
+            var complete = Service.ListAsync(true);
+            await Task.WhenAll(open, complete);
+            _requests = open.Result.Concat(complete.Result).OrderByDescending(r => r.Created).ToList();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Falha ao carregar acompanhamento dos pedidos de compra.");
+            _error = true;
+        }
+        finally { _loading = false; }
+    }
+
+    private void OpenOrder(Guid id) { _selectedRequestId = id; _activeTab = 1; }
+    private async Task BackToList() { _selectedRequestId = null; _activeTab = 0; await LoadAsync(); }
+
+    private async Task SelectTabAsync(int tab)
+    {
+        if (tab == _activeTab) return;
+        if (_activeTab == 1 && _workbench != null && !await _workbench.SaveBeforeLeavingAsync()) return;
+        _activeTab = tab;
+    }
+
+    private async Task NavigateAsync(KeyboardEventArgs e, int tab)
+    {
+        var next = e.Key switch
+        {
+            "ArrowRight" or "ArrowLeft" => 1 - tab,
+            "Home" => 0,
+            "End" => TabNames.Length - 1,
+            _ => tab
+        };
+        if (next == tab) return;
+        await SelectTabAsync(next);
+        await _tabs[_activeTab].FocusAsync();
+    }
+}

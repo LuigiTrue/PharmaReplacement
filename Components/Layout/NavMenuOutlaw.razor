@@ -2,7 +2,7 @@
 
 <div class="sidebar-nav-outlaw @SidebarClass">
     <ul>
-        <li class="rounded-md @NavItemHoverClass">
+        <li class="sidebar-logo rounded-md @NavItemHoverClass">
             <a class="logo @NavLinkClass" aria-disabled="true" tabindex="-1">
                 <span class="icon"><i class="bi bi-hospital-fill"></i></span>
                 <span class="text">RepyPharm</span>
@@ -25,7 +25,19 @@
                 <span class="icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
                 <span class="text">Análise de Estoque</span>
             </a>
-        </li> 
+        </li>
+        <li class="rounded-md @NavItemHoverClass">
+            <a href="/Operacional" class="@NavLinkClass" aria-label="Operacional" title="Operacional">
+                <span class="icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+                <span class="text">Operacional</span>
+            </a>
+        </li>
+        <li class="rounded-md @NavItemHoverClass">
+            <a href="/PedidoCompras" class="@NavLinkClass" aria-label="Pedido de Compras" title="Pedido de Compras">
+                <span class="icon"><i class="bi bi-cart-check" aria-hidden="true"></i></span>
+                <span class="text">Pedido de Compras</span>
+            </a>
+        </li>
         <li class="rounded-md @NavItemHoverClass">
             <a href="/DataUpdates" class="@NavLinkClass" aria-label="Atualização de Dados" title="Atualização de Dados">
                 <span class="icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
@@ -40,12 +52,6 @@
         </li>
         
 
-        <li class="theme-toggle-item rounded-md @NavItemHoverClass">
-            <button type="button" class="theme-toggle-button @NavLinkClass" title="@ThemeButtonTitle" @onclick="ThemeState.Toggle">
-                <span class="icon"><i class="bi @ThemeIcon"></i></span>
-                <span class="text">@ThemeButtonText</span>
-            </button>
-        </li>
     </ul>
 </div>
 
@@ -61,11 +67,5 @@
     private string NavItemHoverClass => ThemeState.IsDarkMode
         ? "hover:bg-blue-950"
         : "hover:bg-blue-50";
-
-    private string ThemeIcon => ThemeState.IsDarkMode ? "bi-sun-fill" : "bi-moon-stars-fill";
-
-    private string ThemeButtonText => ThemeState.IsDarkMode ? "Tema claro" : "Tema escuro";
-
-    private string ThemeButtonTitle => ThemeState.IsDarkMode ? "Ativar tema claro" : "Ativar tema escuro";
 
 }

@@ -1,0 +1,56 @@
+@page "/Operacional"
+@attribute [Authorize(Roles = "Admin,Farmacia,Almoxarifado,Consulta")]
+
+<PageTitle>Operacional | RepyPharma</PageTitle>
+
+<StockModuleLayout Title="Operacional" Icon="bi-clipboard-check">
+    <div class="sa-tabs" role="tablist" aria-label="Operacional">
+        @for (var index = 0; index < Tabs.Length; index++)
+        {
+            var tab = index;
+            var active = tab == _selected;
+            <button type="button" role="tab" id="op-tab-@tab" aria-controls="op-panel-@tab"
+                    aria-selected="@(active ? "true" : "false")" tabindex="@(active ? 0 : -1)"
+                    class="sa-tab @(active ? "is-active" : null)" @ref="_buttons[tab]"
+                    @onclick="() => _selected = tab" @onkeydown="e => NavigateAsync(e, tab)">
+                @Tabs[tab]
+            </button>
+        }
+    </div>
+    @for (var tab = 0; tab < Tabs.Length; tab++)
+    {
+        <section class="sa-card" role="tabpanel" id="op-panel-@tab" aria-labelledby="op-tab-@tab"
+                 hidden="@(tab != _selected)" tabindex="0">
+            <h2>@Tabs[tab]</h2>
+            <p>Funcionalidade em preparação.</p>
+        </section>
+    }
+</StockModuleLayout>
+
+@code {
+    private static readonly string[] Tabs =
+    [
+        "Controle de Notas Fiscais",
+        "Reposição de setores",
+        "Transferências Pendentes",
+        "Cadastro e Manutenção de produtos"
+    ];
+
+    private readonly ElementReference[] _buttons = new ElementReference[Tabs.Length];
+    private int _selected;
+
+    private async Task NavigateAsync(KeyboardEventArgs e, int tab)
+    {
+        var next = e.Key switch
+        {
+            "ArrowRight" => (tab + 1) % Tabs.Length,
+            "ArrowLeft" => (tab + Tabs.Length - 1) % Tabs.Length,
+            "Home" => 0,
+            "End" => Tabs.Length - 1,
+            _ => tab
+        };
+        if (next == tab) return;
+        _selected = next;
+        await _buttons[next].FocusAsync();
+    }
+}

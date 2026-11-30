@@ -53,6 +53,11 @@
                         }
                     </div>
 
+                    <button type="button" class="app-theme-button" @onclick="ThemeState.Toggle"
+                            aria-label="@(ThemeState.IsDarkMode ? "Ativar tema claro" : "Ativar tema escuro")"
+                            title="@(ThemeState.IsDarkMode ? "Ativar tema claro" : "Ativar tema escuro")">
+                        <FluentIcon Value="@(ThemeState.IsDarkMode ? (Icon)new Icons.Regular.Size20.WeatherSunny() : new Icons.Regular.Size20.WeatherMoon())" Color="Color.Custom" CustomColor="currentColor" aria-hidden="true" />
+                    </button>
                     <UserIdentityBadge />
                 </div>
             </header>

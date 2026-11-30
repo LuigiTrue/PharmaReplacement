@@ -125,6 +125,30 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
     }
 
     [PostgresFact]
+    public async Task ProgressCountsProcessedProductsBeforeTheTransactionIsCommitted()
+    {
+        await _database.ClearAsync();
+        var progress = new List<(int Processed, int Total)>();
+        var service = new PdfStorageService(_database, new StockDataState());
+        var products = new List<ProductStock>
+        {
+            new() { Code = "101", Name = "Produto A", Unit = "UN" },
+            new() { Code = "102", Name = "Produto B", Unit = "UN" }
+        };
+        await service.SaveAsync(products, (processed, total) =>
+        {
+            progress.Add((processed, total));
+            if (processed != total) return;
+            using var otherConnection = _database.CreateDbContext();
+            Assert.Equal(0, otherConnection.Items.Count());
+        });
+
+        Assert.Equal(new[] { (0, 2), (1, 2), (2, 2) }, progress);
+        await using var check = _database.CreateDbContext();
+        Assert.Equal(2, await check.Items.CountAsync());
+    }
+
+    [PostgresFact]
     public async Task SaveFailureDoesNotReportSuccessfulPdfImport()
     {
         await _database.ClearAsync();

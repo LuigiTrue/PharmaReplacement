@@ -1,0 +1,69 @@
+@using System.Globalization
+@using RepyPharma.Models.Purchasing
+
+<section class="year-chart" aria-label="@($"Consumo mensal de {Line.Name} em {Calculation.Reference.Year}")">
+    <header><div><h3>Consumo anual</h3><p>Janeiro a dezembro de @Calculation.Reference.Year · @Line.Unit</p></div>
+        <div class="year-total"><span>Total registrado</span><strong>@(_months.Any(m => m.Days > 0) ? Number(_months.Sum(m => m.Total)) : "—") <small>@Line.Unit</small></strong></div>
+    </header>
+    <div class="year-scroll">
+        <div class="year-axis" aria-hidden="true"><span>@Number(_range - _negative)</span><span>@Number(-_negative)</span></div>
+        <div class="year-plot" style="--baseline:@(Percent(_negative))%">
+            @foreach (var month in _months)
+            {
+                var bottom = Percent(month.Total < 0 ? _negative + month.Total : _negative);
+                <button type="button" class="month @(month == _active ? "active" : null)" aria-label="@Describe(month)"
+                        @onmouseenter="() => _active = month" @onfocus="() => _active = month" @onclick="() => _active = month">
+                    <span class="month-track" aria-hidden="true">
+                        @if (month.Days > 0)
+                        {
+                            <span class="month-bar @(month.Partial ? "partial" : null) @(month.Total == 0 ? "zero" : null) @(month.Total < 0 ? "negative" : null)"
+                                  style="bottom:@(bottom)%;height:@(Percent(Math.Abs(month.Total)))%"></span>
+                        }
+                        else { <span class="month-empty" style="bottom:var(--baseline)" aria-hidden="true">@(month.Start > Calculation.Reference ? "·" : "—")</span> }
+                    </span>
+                    <span class="month-label">@month.Start.ToString("MMM", Br).TrimEnd('.')</span>
+                </button>
+            }
+        </div>
+    </div>
+    @if (_active != null)
+    {
+        <p class="month-readout" role="status"><strong>@_active.Start.ToString("MMMM", Br)</strong>
+            <span>@MonthSummary(_active)</span></p>
+    }
+    <footer><span><i></i> Completo</span><span><i class="partial"></i> Parcial</span><span>— Sem registro</span><span>· Após a referência</span></footer>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PurchaseLine Line { get; set; } = null!;
+    [Parameter, EditorRequired] public PurchaseCalculation Calculation { get; set; } = null!;
+    private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
+    private sealed record Month(DateOnly Start, decimal Total, int Days)
+    {
+        public int Length => DateTime.DaysInMonth(Start.Year, Start.Month);
+        public bool Partial => Days < Length;
+    }
+    private Month[] _months = [];
+    private Month? _active;
+    private PurchaseCalculation? _loaded;
+    private decimal _negative, _range;
+
+    protected override void OnParametersSet()
+    {
+        if (_loaded == Calculation) return;
+        _loaded = Calculation;
+        var reference = Calculation.Reference;
+        var history = Calculation.History.Where(d => d.Date.Year == reference.Year && d.Date <= reference).ToLookup(d => d.Date.Month);
+        _months = Enumerable.Range(1, 12).Select(m =>
+            new Month(new(reference.Year, m, 1), history[m].Sum(d => d.Quantity), history[m].Count())).ToArray();
+        _negative = Math.Max(0, -_months.Min(m => m.Total));
+        _range = _negative + Math.Max(0, _months.Max(m => m.Total));
+        _active = _months.LastOrDefault(m => m.Days > 0) ?? _months[reference.Month - 1];
+    }
+
+    private static string Number(decimal value) => value.ToString("#,##0.###", Br);
+    private string Percent(decimal value) => (_range == 0 ? 0 : 100 * value / _range).ToString("0.###", CultureInfo.InvariantCulture);
+    private string MonthSummary(Month month) => month.Start > Calculation.Reference ? "Após a data de referência" :
+        month.Days == 0 ? "Sem consumo registrado" : $"{Number(month.Total)} {Line.Unit} · {month.Days} de {month.Length} dias registrados";
+    private string Describe(Month month) => $"{month.Start.ToString("MMMM yyyy", Br)}, {MonthSummary(month)}";
+}

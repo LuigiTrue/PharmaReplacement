@@ -508,3 +508,10 @@ ul {
         font-size: 12px;
     }
 }
+
+@media (max-width: 720px) and (orientation: portrait) {
+    .sidebar-nav-outlaw > ul { width:100%; }
+    .sidebar-nav-outlaw > ul > .sidebar-logo { display:none; }
+    .sidebar-nav-outlaw > ul > li { flex:1 1 0; min-width:0; }
+    .sidebar-nav-outlaw ul li a .icon { min-width:0; width:100%; }
+}

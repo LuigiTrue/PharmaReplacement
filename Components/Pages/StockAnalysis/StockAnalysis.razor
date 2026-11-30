@@ -8,55 +8,57 @@
 <PageTitle>Análise de Estoque | RepyPharma</PageTitle>
 
 <div class="stock-analysis">
-    <header class="sa-module-header">
-        <div><h1><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Análise de Estoque</h1><p>Consumo, vencimentos, criticidade e transferências entre estoques.</p></div>
-        <div class="sa-header-context">
+    <StockModuleLayout Title="Análise de Estoque" Icon="bi-graph-up-arrow"
+                     Description="Consumo, vencimentos, criticidade e transferências entre estoques.">
+        <HeaderContext>
             <span class="sa-period-label">Competência</span>
             <time datetime="@_today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@_today.ToString("dd/MM/yyyy", Br)</time>
-        </div>
-    </header>
-    <nav class="sa-tabs" aria-label="Análise de estoque">
-        <button type="button" class="sa-tab @(_tab == AnalysisTab.Overview && _itemId is null ? "is-active" : null)" @onclick="() => ChangeViewAsync(false)">Visão geral</button>
-        <button type="button" class="sa-tab @(_itemId is not null ? "is-active" : null)" disabled="@(_overview?.Rows.Items.FirstOrDefault() is null && _itemId is null)" @onclick="ShowFirstItemAsync">Análise por item</button>
-        <button type="button" class="sa-tab @(_tab == AnalysisTab.Signals && _itemId is null ? "is-active" : null)" @onclick="() => ChangeViewAsync(true)">Alertas de consumo</button>
-        <button type="button" class="sa-tab @(_tab == AnalysisTab.Xyz ? "is-active" : null)" aria-current="@(_tab == AnalysisTab.Xyz ? "page" : null)" @onclick="() => SelectTab(AnalysisTab.Xyz)">Classificação XYZ</button>
-        <button type="button" class="sa-tab @(_tab == AnalysisTab.Transfers ? "is-active" : null)" aria-current="@(_tab == AnalysisTab.Transfers ? "page" : null)" @onclick="() => SelectTab(AnalysisTab.Transfers)">Transferências</button>
-    </nav>
-    @if (_tab == AnalysisTab.Transfers)
-    {
-        <StockTransferPanel @key="_today" />
-    }
-    else if (_tab == AnalysisTab.Xyz)
-    {
-        <StockXyzRegister />
-    }
-    else if (_busy)
-    {
-        <p class="sa-inline-notice" role="status">Carregando dados de consumo…</p>
-    }
-    else if (_error)
-    {
-        <div class="sa-inline-notice" role="alert">Não foi possível consultar os dados de consumo.
-            <button class="sa-secondary-button" @onclick="RetryAsync">Tentar novamente</button></div>
-    }
-    else if (_overview is not null && _itemId is null)
-    {
-        <StockOverview Signals="@(_tab == AnalysisTab.Signals)" Data="_overview" Search="@_search" Filter="_filter" OnSearch="SearchAsync"
-            OnFilter="FilterAsync" OnPage="PageAsync" OnSelectItem="OpenItemAsync" />
-    }
-    else if (_overview is not null && _detail is { } detail)
-    {
-        <StockItemAnalysis Data="detail" Month="_overview.Month" OnBack="ShowOverview" />
-    }
-    else
-    {
-        <p class="sa-empty">Nenhum consumo registrado para este item na competência.</p>
-    }
-    @if (_tab == AnalysisTab.Overview && _itemId is null)
-    {
-        <StockExpiryRiskPanel @key="_today" />
-        <StockTransferPanel PageSize="5" />
-    }
+        </HeaderContext>
+        <ChildContent>
+            <nav class="sa-tabs" aria-label="Análise de estoque">
+                <button type="button" class="sa-tab @(_tab == AnalysisTab.Overview && _itemId is null ? "is-active" : null)" @onclick="() => ChangeViewAsync(false)">Visão geral</button>
+                <button type="button" class="sa-tab @(_itemId is not null ? "is-active" : null)" disabled="@(_overview?.Rows.Items.FirstOrDefault() is null && _itemId is null)" @onclick="ShowFirstItemAsync">Análise por item</button>
+                <button type="button" class="sa-tab @(_tab == AnalysisTab.Signals && _itemId is null ? "is-active" : null)" @onclick="() => ChangeViewAsync(true)">Alertas de consumo</button>
+                <button type="button" class="sa-tab @(_tab == AnalysisTab.Xyz ? "is-active" : null)" aria-current="@(_tab == AnalysisTab.Xyz ? "page" : null)" @onclick="() => SelectTab(AnalysisTab.Xyz)">Classificação XYZ</button>
+                <button type="button" class="sa-tab @(_tab == AnalysisTab.Transfers ? "is-active" : null)" aria-current="@(_tab == AnalysisTab.Transfers ? "page" : null)" @onclick="() => SelectTab(AnalysisTab.Transfers)">Transferências</button>
+            </nav>
+            @if (_tab == AnalysisTab.Transfers)
+            {
+                <StockTransferPanel @key="_today" />
+            }
+            else if (_tab == AnalysisTab.Xyz)
+            {
+                <StockXyzRegister />
+            }
+            else if (_busy)
+            {
+                <p class="sa-inline-notice" role="status">Carregando dados de consumo…</p>
+            }
+            else if (_error)
+            {
+                <div class="sa-inline-notice" role="alert">Não foi possível consultar os dados de consumo.
+                    <button class="sa-secondary-button" @onclick="RetryAsync">Tentar novamente</button></div>
+            }
+            else if (_overview is not null && _itemId is null)
+            {
+                <StockOverview Signals="@(_tab == AnalysisTab.Signals)" Data="_overview" Search="@_search" Filter="_filter" OnSearch="SearchAsync"
+                    OnFilter="FilterAsync" OnPage="PageAsync" OnSelectItem="OpenItemAsync" />
+            }
+            else if (_overview is not null && _detail is { } detail)
+            {
+                <StockItemAnalysis Data="detail" Month="_overview.Month" OnBack="ShowOverview" />
+            }
+            else
+            {
+                <p class="sa-empty">Nenhum consumo registrado para este item na competência.</p>
+            }
+            @if (_tab == AnalysisTab.Overview && _itemId is null)
+            {
+                <StockExpiryRiskPanel @key="_today" />
+                <StockTransferPanel PageSize="5" />
+            }
+        </ChildContent>
+    </StockModuleLayout>
 </div>
 
 @code {

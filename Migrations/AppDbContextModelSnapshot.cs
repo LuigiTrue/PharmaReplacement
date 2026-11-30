@@ -646,6 +646,173 @@ namespace RepyPharma.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseLine", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Approved")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("BeforeAdjustment")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Critical")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("Demand")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<decimal?>("Incoming")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool>("Limited")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Price")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Recheck")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Section")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("Shortage")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("Stock")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Suggested")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RequestId", "ItemId");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("RequestId", "Section");
+
+                    b.ToTable("purchase_lines", (string)null);
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseMemory", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("RequestId", "ItemId");
+
+                    b.ToTable("purchase_memories", (string)null);
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseProduct", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Minimum")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Pack")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("Section")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("purchase_products", (string)null);
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Complete")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Owner")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("Reference")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("purchase_requests", (string)null);
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseStage", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Section")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Complete")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("Generated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Policy")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("RequestId", "Section");
+
+                    b.ToTable("purchase_stages", (string)null);
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.Quotation", b =>
                 {
                     b.Property<int>("Id")
@@ -856,6 +1023,48 @@ namespace RepyPharma.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseLine", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RepyPharma.Domain.Entities.PurchaseRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseMemory", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.PurchaseLine", null)
+                        .WithOne()
+                        .HasForeignKey("RepyPharma.Domain.Entities.PurchaseMemory", "RequestId", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseProduct", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.Item", null)
+                        .WithOne()
+                        .HasForeignKey("RepyPharma.Domain.Entities.PurchaseProduct", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseStage", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.PurchaseRequest", null)
+                        .WithMany("Stages")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.StockBalance", b =>
                 {
                     b.HasOne("RepyPharma.Domain.Entities.Batch", "Batch")
@@ -906,6 +1115,11 @@ namespace RepyPharma.Migrations
             modelBuilder.Entity("RepyPharma.Domain.Entities.Location", b =>
                 {
                     b.Navigation("StockBalances");
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.PurchaseRequest", b =>
+                {
+                    b.Navigation("Stages");
                 });
 
             modelBuilder.Entity("RepyPharma.Domain.Entities.Quotation", b =>

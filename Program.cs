@@ -66,6 +66,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 // Application services
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IPurchaseRequestService, RepyPharma.Services.Purchasing.PurchaseRequestService>();
 builder.Services.AddScoped<IDanfeService, DanfeService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<IQuotationService, QuotationService>();

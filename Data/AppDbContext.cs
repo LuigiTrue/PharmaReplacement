@@ -26,6 +26,41 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<PurchaseRequest>(e =>
+        {
+            e.ToTable("purchase_requests");
+            e.Property(r => r.Version).IsConcurrencyToken();
+            e.HasMany(r => r.Stages).WithOne().HasForeignKey(s => s.RequestId);
+        });
+        modelBuilder.Entity<PurchaseStage>(e =>
+        {
+            e.ToTable("purchase_stages");
+            e.HasKey(s => new { s.RequestId, s.Section });
+            e.Property(s => s.Policy).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<PurchaseLine>(e =>
+        {
+            e.ToTable("purchase_lines");
+            e.HasKey(l => new { l.RequestId, l.ItemId });
+            e.HasIndex(l => new { l.RequestId, l.Section });
+            e.HasOne<PurchaseRequest>().WithMany().HasForeignKey(l => l.RequestId);
+            e.HasOne<Item>().WithMany().HasForeignKey(l => l.ItemId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(l => l.Evidence).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<PurchaseMemory>(e =>
+        {
+            e.ToTable("purchase_memories");
+            e.HasKey(m => new { m.RequestId, m.ItemId });
+            e.HasOne<PurchaseLine>().WithOne().HasForeignKey<PurchaseMemory>(m => new { m.RequestId, m.ItemId });
+            e.Property(m => m.Snapshot).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<PurchaseProduct>(e =>
+        {
+            e.ToTable("purchase_products");
+            e.HasKey(p => p.ItemId);
+            e.HasOne<Item>().WithOne().HasForeignKey<PurchaseProduct>(p => p.ItemId);
+        });
+
         modelBuilder.Entity<ItemCriticalityChange>(entity =>
         {
             entity.ToTable("item_criticality_changes", table =>

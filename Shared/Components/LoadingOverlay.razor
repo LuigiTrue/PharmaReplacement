@@ -9,6 +9,13 @@
     <div class="global-loading-panel">
         <div class="global-loading-spinner" role="progressbar" aria-label="Processamento em andamento"></div>
         <h2 id="global-loading-title" aria-live="polite" aria-atomic="true">@Loading.Message</h2>
+        @if (Loading.Progress is { } progress)
+        {
+            <div class="global-loading-progress">
+                <progress value="@progress.Processed" max="@progress.Total" aria-label="Produtos processados do PDF"></progress>
+                <span aria-live="polite">@progress.Processed de @progress.Total produtos processados</span>
+            </div>
+        }
         <p id="global-loading-help">Aguarde a conclusão do processamento. Não feche ou atualize esta página.</p>
     </div>
 </dialog>

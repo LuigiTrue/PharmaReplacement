@@ -1,0 +1,14 @@
+.line-analysis { color:var(--app-text); padding:clamp(12px,2vw,24px); background:var(--expanded-surface); scroll-margin-block-start:3.5rem; }
+.analysis-reveal { display:grid; animation:open-analysis 240ms ease-out both; }
+.analysis-body { min-height:0; overflow:hidden; }
+.calculation { display:grid; grid-template-columns:minmax(0,3fr) minmax(165px,1fr); align-items:start; gap:16px; margin:16px 0; }
+.calculation .formula,.item-metrics section { padding:16px; border:1px solid var(--app-border); border-radius:10px; background:var(--app-surface); }
+.item-metrics { display:grid; gap:10px; }
+.item-metrics section { border-inline-start:3px solid var(--orders-accent); }
+.item-metrics strong { display:block; font-size:clamp(16px,1.5vw,22px); margin-top:6px; overflow-wrap:anywhere; }
+.calculation dl { display:grid; grid-template-columns:minmax(105px,auto) 1fr; gap:8px 14px; margin:12px 0; }
+.calculation dt,.forecast-note,.item-metrics p { color:var(--app-text-muted); }
+.calculation dd { margin:0; }
+@keyframes open-analysis { from { grid-template-rows:0fr; opacity:0; } to { grid-template-rows:1fr; opacity:1; } }
+@media(max-width:720px) { .calculation { grid-template-columns:1fr; } }
+@media(prefers-reduced-motion:reduce) { .analysis-reveal { animation:none; } }

@@ -1,0 +1,57 @@
+@using System.Text.Json
+@using RepyPharma.Models.Purchasing
+
+<fieldset disabled="@Busy" class="work-fieldset">
+    <h3>Conferência do comprador</h3>
+    <p>Registro por @(Calculation.Evidence.By ?? "confirmar") · @((Calculation.Evidence.At is { } verified ? TimeZoneInfo.ConvertTimeBySystemTimeZoneId(verified, "America/Sao_Paulo").ToString("dd/MM/yyyy HH:mm") : null) ?? "sem data")</p>
+    <div class="work-fields">
+        <label>Unidades por embalagem<input type="number" min="0.000001" step="any" @bind="_evidence.Pack" /></label>
+        <label>Mínimo operacional<input type="number" min="0" step="any" @bind="_evidence.Minimum" /></label>
+    </div>
+    <label class="work-check"><input type="checkbox" @bind="_evidence.FinalUse" /> Consumo final e unidade conferidos</label>
+    <label class="work-check"><input type="checkbox" @bind="_evidence.StockChecked" /> Saldo utilizável conferido, incluindo bloqueios e reservas</label>
+    <label class="work-check"><input type="checkbox" @bind="_evidence.ReplaceStock" /> Usar contagem de saldo conferida por lote</label>
+    @if (_evidence.ReplaceStock)
+    {
+        <p>Uma lista vazia representa saldo zero.</p>
+        @foreach (var lot in _evidence.Lots)
+        {
+            <div class="work-fields" @key="lot"><label>Local<input @bind="lot.Location" /></label><label>Lote<input @bind="lot.Batch" /></label>
+                <label>Validade<input type="date" @bind="lot.Expiry" /></label><label>Saldo<input type="number" step="any" min="0" @bind="lot.Quantity" /></label>
+                <button type="button" class="work-secondary" @onclick="() => _evidence.Lots.Remove(lot)">Remover</button></div>
+        }
+        <button type="button" class="work-secondary" @onclick="() => _evidence.Lots.Add(new())">Adicionar lote</button>
+    }
+    <label class="work-check"><input type="checkbox" @bind="_evidence.OrdersChecked" /> Consultei as ordens confirmadas pelo fornecedor</label>
+    @foreach (var r in _evidence.Receipts)
+    {
+        <div class="work-fields" @key="r"><label>Número da ordem<input @bind="r.Number" /></label><label>Quantidade pedida<input type="number" min="0" step="any" @bind="r.Ordered" /></label>
+            <label>Já recebida<input type="number" min="0" step="any" @bind="r.Received" /></label><label>Disponível em<input type="date" @bind="r.Due" /></label>
+            <button type="button" class="work-secondary" @onclick="() => _evidence.Receipts.Remove(r)">Remover</button></div>
+    }
+    <div class="work-actions"><button type="button" class="work-secondary" @onclick="() => _evidence.Receipts.Add(new())">Adicionar ordem em trânsito</button>
+        <button type="button" class="work-primary" @onclick="() => OnVerify.InvokeAsync(_evidence)">Salvar conferência e recalcular</button></div>
+    <h3>Ajuste de quantidade</h3><p>Informe zero para excluir o item e registre o motivo.</p>
+    <div class="work-fields"><label>Quantidade aprovada (@Line.Unit)<input type="number" min="0" step="any" @bind="_approved" /></label><label>Justificativa<input @bind="_reason" /></label></div>
+    <button type="button" class="work-secondary" @onclick="() => OnAdjust.InvokeAsync((_approved, _reason))">Salvar ajuste</button>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public PurchaseLine Line { get; set; } = null!;
+    [Parameter, EditorRequired] public PurchaseCalculation Calculation { get; set; } = null!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<BuyerEvidence> OnVerify { get; set; }
+    [Parameter] public EventCallback<(decimal Quantity, string Reason)> OnAdjust { get; set; }
+    private BuyerEvidence _evidence = new();
+    private decimal _approved;
+    private string _reason = "";
+    private PurchaseCalculation? _loaded;
+    protected override void OnParametersSet()
+    {
+        if (_loaded == Calculation) return;
+        _loaded = Calculation;
+        _evidence = JsonSerializer.Deserialize<BuyerEvidence>(JsonSerializer.Serialize(Calculation.Evidence))!;
+        _approved = Line.Approved ?? 0;
+        _reason = Line.Reason ?? "";
+    }
+}
