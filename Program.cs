@@ -80,6 +80,8 @@ builder.Services.AddScoped<IStockConsumptionQueryService, StockConsumptionQueryS
 builder.Services.AddScoped<IStockExpiryRiskService, StockExpiryRiskService>();
 builder.Services.AddScoped<IStockTransferQueryService, StockTransferQueryService>();
 builder.Services.AddScoped<IConsumptionAnalysisService, ConsumptionAnalysisService>();
+builder.Services.AddScoped<IItemCatalogService, ItemCatalogService>();
+builder.Services.AddScoped<IAbcConsumptionDashboard, AbcConsumptionDashboard>();
 builder.Services.AddScoped<IAbcClassificationService, AbcClassificationService>();
 builder.Services.AddScoped<IXyzCriticalityService, XyzCriticalityService>();
 builder.Services.AddScoped<IConsumptionForecastService, ConsumptionForecastService>();
@@ -93,6 +95,7 @@ builder.Services.AddOptions<ConsumptionReportsImportOptions>()
     .ValidateOnStart();
 builder.Services.AddScoped<ISectorConsumptionImportService, SectorConsumptionImportService>();
 builder.Services.AddScoped<IConsumptionImportService, ConsumptionImportService>();
+builder.Services.AddScoped<IStockEntryImportService, StockEntryImportService>();
 builder.Services.AddScoped<IMonthlyPriceImportService, MonthlyPriceImportService>();
 builder.Services.AddScoped<RepyPharma.Services.Abstractions.LoadingOperationState>();
 builder.Services.AddScoped<IConsumptionAggregationService, ConsumptionAggregationService>();

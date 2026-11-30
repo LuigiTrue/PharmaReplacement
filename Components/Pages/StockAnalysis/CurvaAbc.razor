@@ -1,0 +1,100 @@
+@inject IAbcConsumptionDashboard Dashboard
+@inject ILogger<CurvaAbc> Logger
+@implements IDisposable
+
+<section class="abc" aria-labelledby="abc-heading">
+    <header><h2 id="abc-heading">Curva ABC de consumo</h2><p>Distribuição do valor consumido por produto e competência.</p></header>
+    @if (_months.Length > 0)
+    {
+        <div class="filters">
+            <label>De<select aria-label="De" value="@Key(_from)" @onchange="ChangeStart" disabled="@_busy">@MonthOptions</select></label>
+            <label>Até<select aria-label="Até" value="@Key(_to)" @onchange="ChangeEnd" disabled="@_busy">@MonthOptions</select></label>
+            <label>Categoria<select aria-label="Categoria" @bind="_category" @bind:after="Refresh" disabled="@_busy"><option value="">Todas as categorias</option>
+                @foreach (var c in _categories.OrderBy(ItemTypeLabels.GetLabel)) { <option value="@c">@ItemTypeLabels.GetLabel(c)</option> }
+            </select></label>
+        </div>
+    }
+    @if (_busy) { <p role="status">Calculando a curva de consumo…</p> }
+    else if (_error) { <p role="alert">Não foi possível consultar a curva. <button @onclick="Initialize">Tentar novamente</button></p> }
+    else if (_result is not { } result || result.Products.Count == 0)
+    { <div class="empty"><h2>Sem registros de consumo</h2><p>Nenhum consumo confirmado para o período e a categoria selecionados.</p></div> }
+    else
+    {
+        <section class="summary" aria-label="Resumo financeiro">
+            <article class="total"><span>Valor total classificado</span><strong>@Money(result.Total)</strong>
+                <small>@Period · @(_category.HasValue ? ItemTypeLabels.GetLabel(_category.Value) : "Todas as categorias")</small>
+                @{ var estimated = result.Products.Count(p => p.Months.Any(m => m.PriceSource == AbcPriceSource.StockEntries)); }
+                <small>@result.Products.Count produtos no recorte · @result.Products.Count(p => p.Rank.HasValue) classificados</small>
+                @if (estimated > 0) { <small>@estimated com preço estimado pelas entradas em pelo menos uma competência</small> }
+            </article>
+            @foreach (var band in result.Classes)
+            {
+                <article class="band tone-@band.Class"><div><b class="letter">@band.Class</b><span>Classe @band.Class</span></div>
+                    <strong>@Money(band.Value)</strong><small>@band.Count produtos · @Pct(band.Share) do total</small>
+                    <meter min="0" max="100" value="@((band.Share ?? 0).ToString(CultureInfo.InvariantCulture))" aria-label="@($"Participação da classe {band.Class}")"></meter>
+                </article>
+            }
+        </section>
+        @if (result.Partial)
+        {
+            <div class="notice" role="status"><i class="bi bi-exclamation-circle"></i><div><b>Análise parcial</b>
+                <span>@result.Products.Count(p => p.HasIssues) produtos com pendências ou cobertura incompleta. O total considera os dias confirmados com preço financeiro ou estimativa pelas entradas.</span>
+                @if (result.EmptyMonths.Count > 0) { <span>Sem registros no recorte em @string.Join(", ", result.EmptyMonths.Select(m => m.ToString("MM/yyyy"))).</span> }
+            </div></div>
+        }
+        @if (result.Products.Any(p => p.Value < 0))
+        { <p class="note">@result.Products.Count(p => p.Value < 0) produtos com devolução líquida no período. Seus valores aparecem na tabela, fora do total classificado.</p> }
+        @if (result.Total == 0) { <p class="note">O recorte tem registros, mas o total classificável é zero. As participações e classes ficam indisponíveis.</p> }
+        <AbcCurveChart Products="result.Products"/>
+        <AbcRankingTable @key="result" Result="result" SingleMonth="@(_from == _to)" />
+    }
+</section>
+@code {
+    private readonly CancellationTokenSource _life = new();
+    private AbcMonthOption[] _months = [];
+    private ItemType[] _categories = [];
+    private DateOnly _from, _to;
+    private ItemType? _category;
+    private AbcDashboardResult? _result;
+    private bool _busy = true, _error;
+    private string Period => _from == _to ? _from.ToString("MMMM yyyy", Br) : $"{_from:MM/yyyy} – {_to:MM/yyyy}";
+    internal static string Pct(decimal? n) => n.HasValue ? n.Value.ToString("N2", Br) + "%" : "—";
+    private static string Key(DateOnly m) => m.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private RenderFragment MonthOptions => @<text>
+        @for (var m = _months[0].Month; m >= _months[^1].Month; m = m.AddMonths(-1))
+        { <option value="@Key(m)">@m.ToString("MMMM yyyy", Br)</option> }
+    </text>;
+    protected override Task OnInitializedAsync() => Initialize();
+    private Task Initialize() => Load(async () =>
+    {
+        _months = await Dashboard.GetMonthsAsync(_life.Token);
+        _categories = await Dashboard.GetCategoriesAsync(_life.Token);
+        if (_months.Length == 0) return;
+        _from = _to = (_months.FirstOrDefault(m => m.Complete && m.HasAvailablePrice)
+            ?? _months.FirstOrDefault(m => m.Complete) ?? _months[0]).Month;
+        await Read();
+    });
+    private Task ChangeStart(ChangeEventArgs e)
+    {
+        _from = DateOnly.ParseExact((string)e.Value!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (_from > _to) _to = _from;
+        return Refresh();
+    }
+    private Task ChangeEnd(ChangeEventArgs e)
+    {
+        _to = DateOnly.ParseExact((string)e.Value!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (_to < _from) _from = _to;
+        return Refresh();
+    }
+    private Task Refresh() => Load(Read);
+    private async Task Read() => _result = await Dashboard.AnalyzeAsync(_from, _to, _category, _life.Token);
+    private async Task Load(Func<Task> action)
+    {
+        _busy = true; _error = false;
+        try { await action(); }
+        catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
+        catch (Exception ex) { Logger.LogError(ex, "Erro na consulta da curva ABC"); _error = true; }
+        finally { _busy = false; }
+    }
+    public void Dispose() { _life.Cancel(); _life.Dispose(); }
+}

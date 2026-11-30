@@ -23,6 +23,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<MonthlyItemPrice> MonthlyItemPrices => Set<MonthlyItemPrice>();
     public DbSet<FinancialImportRecord> FinancialImports => Set<FinancialImportRecord>();
 
+    public DbSet<StockEntry> StockEntries => Set<StockEntry>();
+    public DbSet<StockEntryImport> StockEntryImports => Set<StockEntryImport>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -169,6 +172,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .HasColumnType("text");
         });
 
+        modelBuilder.Entity<StockEntryImport>(entity =>
+        {
+            entity.ToTable("stock_entry_imports");
+            entity.Property(r => r.SourceFileName).HasMaxLength(255);
+            entity.HasIndex(r => r.ReferenceMonth);
+        });
+
+        modelBuilder.Entity<StockEntry>(entity =>
+        {
+            entity.ToTable("stock_entries");
+            entity.HasIndex(e => e.EntryDate);
+            entity.HasOne(e => e.Item).WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StockEntryImport>().WithMany().HasForeignKey(e => e.ImportId);
+        });
+
         modelBuilder.Entity<Item>(entity =>
         {
             entity.ToTable("items");
@@ -198,6 +216,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .WithOne(balance => balance.Item)
                 .HasForeignKey(balance => balance.ItemId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ItemCatalogSettings>(entity =>
+        {
+            entity.ToTable("item_catalog_settings", table =>
+                table.HasCheckConstraint("CK_item_catalog_settings_volume", "\"MillilitersPerPackage\" > 0"));
+            entity.HasKey(s => s.ItemId);
+            entity.HasOne<Item>().WithOne(i => i.CatalogSettings).HasForeignKey<ItemCatalogSettings>(s => s.ItemId);
+            entity.HasOne<Location>().WithMany().HasForeignKey(s => s.DefaultLocationId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Batch>(entity =>

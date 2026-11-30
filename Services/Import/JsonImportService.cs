@@ -55,7 +55,8 @@ public class JsonImportService(
 
         try
         {
-            var itemsByCode = await context.Items.ToDictionaryAsync(item => item.Code);
+            await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(1380997444)");
+            var itemsByCode = await context.Items.Include(i => i.CatalogSettings).ToDictionaryAsync(item => item.Code);
             var locationsByCode = await context.Locations.ToDictionaryAsync(location => location.Code);
 
             foreach (var stockItem in stockItems)
@@ -149,7 +150,7 @@ public class JsonImportService(
             itemsByCode[item.Code] = item;
             result.ItemsCreated++;
         }
-        else if (item.Name != stockItem.Name || item.Unit != stockItem.Unit)
+        else if (item.CatalogSettings == null && (item.Name != stockItem.Name || item.Unit != stockItem.Unit))
         {
             item.Name = stockItem.Name.Trim();
             item.Unit = stockItem.Unit.Trim();

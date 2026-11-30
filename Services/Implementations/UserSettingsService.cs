@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using RepyPharma.Data;
 using RepyPharma.Domain.Entities;
 using RepyPharma.Infrastructure.Identity;
 using RepyPharma.Models;
@@ -10,14 +11,17 @@ namespace RepyPharma.Services.Implementatios;
 public class UserSettingsService : IUserSettingsService
 {
     private readonly IAuthService _authService;
+    private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly UserManager<ApplicationUser> _userManager;
 
     public UserSettingsService(
         IAuthService authService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IDbContextFactory<AppDbContext> factory)
     {
         _authService = authService;
         _userManager = userManager;
+        _factory = factory;
     }
 
     public event Action? OnChange;
@@ -75,12 +79,14 @@ public class UserSettingsService : IUserSettingsService
 
     public async Task<int> GetPendingPasswordRequestCountAsync()
     {
-        return await _userManager.Users.CountAsync(user => user.PasswordChangeRequested);
+        await using var db = await _factory.CreateDbContextAsync();
+        return await db.Users.CountAsync(user => user.PasswordChangeRequested);
     }
 
     public async Task<List<UserPasswordChangeRequest>> GetPendingPasswordRequestsAsync()
     {
-        return await _userManager.Users
+        await using var db = await _factory.CreateDbContextAsync();
+        return await db.Users.AsNoTracking()
             .Where(user => user.PasswordChangeRequested)
             .OrderBy(user => user.PasswordChangeRequestedAt ?? DateTime.MaxValue)
             .Select(user => new UserPasswordChangeRequest

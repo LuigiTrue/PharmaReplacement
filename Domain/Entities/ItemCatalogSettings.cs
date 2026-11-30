@@ -1,0 +1,9 @@
+namespace RepyPharma.Domain.Entities;
+
+public sealed class ItemCatalogSettings
+{
+    public int ItemId { get; set; }
+    public int Version { get; set; }
+    public int? DefaultLocationId { get; set; }
+    public decimal? MillilitersPerPackage { get; set; }
+}

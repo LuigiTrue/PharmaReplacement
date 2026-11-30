@@ -21,6 +21,7 @@ public class DailyConsumptionDto
 /// </summary>
 public class MonthlyConsumptionDto
 {
+    public string? ReportUnit { get; set; }
     public long Id { get; set; }
     public int? ItemId { get; set; }
     public string? SoulMvProductCode { get; set; }

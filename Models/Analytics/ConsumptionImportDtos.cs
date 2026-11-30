@@ -25,6 +25,7 @@ public class ConsumptionImportValidationDto
 
 public class ConsumptionImportResultDto
 {
+    public int? EntryCount { get; set; }
     public Guid ImportId { get; set; }
     public string SourceFileName { get; set; } = string.Empty;
     public ConsumptionOperationStatus Status { get; set; }

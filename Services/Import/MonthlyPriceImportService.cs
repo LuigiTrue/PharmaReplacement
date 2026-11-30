@@ -34,7 +34,7 @@ public sealed class MonthlyPriceImportService(IDbContextFactory<AppDbContext> co
             issues.Add(new() { Code = "ProductCodeLength", ItemCode = product.ProductCode, Severity = AnalysisSeverity.Error, Message = "Código do produto excede 50 caracteres." });
         var preview = new MonthlyImportPreviewDto { ValidationId = Guid.NewGuid(), ReferenceMonth = month,
             SourceFileName = Path.GetFileName(fileName), ExpiresAt = clock.GetUtcNow().AddMinutes(options.Value.PreviewLifetimeMinutes),
-            Products = report.Products.Select(p => new MonthlyImportProductDto(p.ProductCode, p.Description, UnitPurchasePrice: p.UnitPurchasePrice)).ToArray(),
+            Products = report.Products.Select(p => new MonthlyImportProductDto(p.ProductCode, p.Description, UnitPurchasePrice: p.UnitPurchasePrice, ReportUnit: p.ReportUnit, ReportMonth: p.ReportMonth)).ToArray(),
             Issues = issues.ToArray(), CanConfirm = report.Products.Count > 0 && issues.All(i => i.Severity < AnalysisSeverity.Error) };
         if (preview.CanConfirm) _previews[preview.ValidationId] = preview with { Products = preview.Products.ToArray(), Issues = preview.Issues.ToArray() };
         return preview;
@@ -57,7 +57,12 @@ public sealed class MonthlyPriceImportService(IDbContextFactory<AppDbContext> co
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({1380997443}, {lockMonth})", cancellationToken);
             var prices = await context.MonthlyItemPrices.Where(p => p.ReferenceMonth == month).ToDictionaryAsync(p => p.ProductCode, cancellationToken);
             // The report replaces the monthly price set. Absent or unavailable prices become null.
-            foreach (var price in prices.Values) price.UnitPurchasePrice = null;
+            foreach (var price in prices.Values)
+            {
+                price.UnitPurchasePrice = null;
+                price.ReportUnit = null;
+                price.ReportMonth = null;
+            }
             foreach (var product in preview.Products)
             {
                 if (!prices.TryGetValue(product.ProductCode, out var price))
@@ -67,6 +72,8 @@ public sealed class MonthlyPriceImportService(IDbContextFactory<AppDbContext> co
                     prices.Add(product.ProductCode, price);
                 }
                 price.UnitPurchasePrice = product.UnitPurchasePrice;
+                price.ReportUnit = product.ReportUnit;
+                price.ReportMonth = product.ReportMonth;
             }
             var consumptions = await context.MonthlyConsumptions.Include(m => m.Item)
                 .Where(m => m.Year == month.Year && m.Month == month.Month).ToListAsync(cancellationToken);

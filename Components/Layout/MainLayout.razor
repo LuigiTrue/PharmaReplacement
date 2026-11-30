@@ -9,10 +9,10 @@
 
 <FluentDesignTheme Mode="@ThemeMode" />
 
-<div class="layout-container @ThemeClass">
+<div class="layout-container @ThemeClass @(SettingsMode ? "settings-layout" : null)">
 
     <div class="page" inert="@(Loading.IsProcessing ? "" : null)" aria-busy="@(Loading.IsProcessing ? "true" : "false")">
-        <NavMenuOutlaw></NavMenuOutlaw>
+        @if (!SettingsMode) { <NavMenuOutlaw /> }
             
         
 
@@ -26,6 +26,9 @@
                 </div>
 
                 <div class="app-main-header-actions">
+                    <a href="/Configuracoes" class="app-theme-button" title="Configurações" aria-label="Configurações" aria-current="@(SettingsMode ? "page" : null)">
+                        <FluentIcon Value="@(new Icons.Regular.Size20.Settings())" Color="Color.Custom" CustomColor="currentColor" aria-hidden="true" />
+                    </a>
                     <div class="app-notification-menu">
                         <button type="button"
                                 class="app-notification-button"
@@ -82,6 +85,7 @@
 </div>
 
 @code {
+    [Parameter] public bool SettingsMode { get; set; }
     private List<UserPasswordChangeRequest> _passwordRequestNotifications = new();
     private bool _notificationsOpen;
 

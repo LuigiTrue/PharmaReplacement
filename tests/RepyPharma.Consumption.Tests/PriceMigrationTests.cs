@@ -19,9 +19,12 @@ public class PriceMigrationTests(ConsumptionDatabase database) : IClassFixture<C
         var item = new Item { Code = "migration-test", Name = "Preserved item", Unit = "UN", CreatedAt = DateTime.UtcNow };
         db.Items.Add(item);
         await db.SaveChangesAsync();
-        db.MonthlyConsumptions.AddRange(
-            new() { ItemId = item.Id, Year = 2026, Month = 8, TotalQuantity = 31, AverageDailyConsumption = 1, RecordedDays = 31, IsComplete = true, UnitPurchasePrice = 1.234567m },
-            new() { ItemId = item.Id, Year = 2026, Month = 9, TotalQuantity = -30, AverageDailyConsumption = -1, RecordedDays = 30, IsComplete = true, UnitPurchasePrice = null });
+        // Insert against the historical schema, which predates report-unit provenance.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO monthly_consumptions
+                ("ItemId","Year","Month","TotalQuantity","AverageDailyConsumption","RecordedDays","IsComplete","UnitPurchasePrice")
+            VALUES ({item.Id},2026,8,31,1,31,true,1.234567), ({item.Id},2026,9,-30,-1,30,true,NULL)
+            """);
         db.DailyConsumptions.Add(new() { ItemId = item.Id, Date = new(2026, 8, 1), Quantity = 1 });
         await db.SaveChangesAsync();
         await migrator.MigrateAsync();
@@ -30,13 +33,14 @@ public class PriceMigrationTests(ConsumptionDatabase database) : IClassFixture<C
         Assert.Equal(2, prices.Length);
         Assert.Equal(1.234567m, prices[0].UnitPurchasePrice);
         Assert.Null(prices[1].UnitPurchasePrice);
+        Assert.All(prices, p => { Assert.Null(p.ReportUnit); Assert.Null(p.ReportMonth); });
         Assert.All(prices, p => Assert.Equal(item.Code, p.ProductCode));
         Assert.Single(await db.Items.ToArrayAsync());
         Assert.Single(await db.DailyConsumptions.ToArrayAsync());
         Assert.Equal(2, await db.MonthlyConsumptions.CountAsync());
         Assert.Empty(await db.FinancialImports.ToArrayAsync());
         await migrator.MigrateAsync("20261124221329_EnableConsumptionCsvPersistence");
-        Assert.Equal(1.234567m, (await db.MonthlyConsumptions.AsNoTracking().SingleAsync(m => m.Month == 8)).UnitPurchasePrice);
+        Assert.Equal(1.234567m, await db.MonthlyConsumptions.Where(m => m.Month == 8).Select(m => m.UnitPurchasePrice).SingleAsync());
         Assert.Single(await db.DailyConsumptions.AsNoTracking().ToArrayAsync());
     }
 }

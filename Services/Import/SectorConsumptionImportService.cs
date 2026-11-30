@@ -88,15 +88,21 @@ public sealed class SectorConsumptionImportService(ILogger<SectorConsumptionImpo
         { Issue(issues, "InvalidSectorColumns", "O cabeçalho deve conter Produto e Vl Unitário.", row); return null; }
         var quantity = Array.FindIndex(labels, l => l is "QTDMOVIMENT" or "QTDMOVIMENTADA" or "QUANTIDADE" or "QUANTIDADEMOVIMENTADA");
         var total = Array.FindIndex(labels, l => l is "VALORTOTAL" or "VLTOTAL" or "VLRTOTAL");
-        return new(product, price, description, quantity, total);
+        return new(product, price, description, quantity, total, Array.IndexOf(labels, "UNIDADE"), Array.IndexOf(labels, "DATA"));
     }
 
     private static SectorConsumptionRecordDto ParseProductRow(string[] fields, Columns header, Context state, Match product, long row)
     {
         var code = product.Groups[1].Value;
         var price = ReadDecimal(fields, header.Price);
+        var date = CsvReportFormat.Field(fields, header.Date);
+        if (header.Date < 0) state.ReportMonth = null;
+        if (date.Length > 0)
+            state.ReportMonth = DateOnly.TryParseExact("01/" + date, "dd/MM/yyyy", CsvReportFormat.Culture,
+                System.Globalization.DateTimeStyles.None, out var month) ? month : null;
         return new()
         {
+            ReportUnit = CsvReportFormat.Field(fields, header.Unit), ReportMonth = state.ReportMonth,
             RowNumber = row, ProductCode = code,
             Description = product.Groups[2].Success ? product.Groups[2].Value.Trim() : CsvReportFormat.Field(fields, header.Description),
             SectorCode = state.SectorCode, SectorName = state.SectorName,
@@ -121,8 +127,12 @@ public sealed class SectorConsumptionImportService(ILogger<SectorConsumptionImpo
                 logger.LogWarning(ex, "Preço indisponível do produto {ProductCode}: {Code}.", ex.ProductCode, ex.Code);
                 issues.Add(new() { Code = ex.Code, Message = ex.Message + " O valor mensal será registrado como indisponível (null).", RowNumber = group.First().RowNumber, ItemCode = group.Key, Severity = AnalysisSeverity.Warning });
             }
+            var contributors = group.Where(r => r.UnitValue > 0).ToArray();
+            var months = contributors.Select(r => r.ReportMonth).Distinct().ToArray();
             products.Add(new()
             {
+                ReportUnit = CsvReportFormat.CommonUnit(contributors.Select(r => r.ReportUnit)),
+                ReportMonth = months.Length == 1 ? months[0] : null,
                 ProductCode = group.Key, Description = group.First().Description, UnitPurchasePrice = price,
                 SectorCount = group.Where(r => r.SectorCode.Length > 0).Select(r => r.SectorCode).Distinct().Count()
             });
@@ -191,9 +201,10 @@ public sealed class SectorConsumptionImportService(ILogger<SectorConsumptionImpo
     }
     private static void Issue(List<ConsumptionImportIssueDto> issues, string code, string message, long? row = null, string? product = null)
         => issues.Add(new() { Code = code, Message = message, RowNumber = row, ItemCode = product, Severity = AnalysisSeverity.Error });
-    private sealed record Columns(int Product, int Price, int Description, int Quantity, int Total);
+    private sealed record Columns(int Product, int Price, int Description, int Quantity, int Total, int Unit, int Date);
     private sealed class Context
     {
+        internal DateOnly? ReportMonth;
         internal string SectorCode = "", SectorName = "", SpeciesCode = "", SpeciesDescription = "";
     }
 }

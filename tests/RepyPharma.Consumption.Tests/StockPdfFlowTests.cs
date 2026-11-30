@@ -125,6 +125,34 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
     }
 
     [PostgresFact]
+    public async Task StockImportsPreserveManualCatalogSettingsWhenTheReportUsesAnotherUnit()
+    {
+        await _database.ClearAsync();
+        await using var db = _database.CreateDbContext();
+        var item = new Item { Code = "138", Name = "Solução cadastrada", Unit = "mL", IsActive = false,
+            ItemType = ItemType.MedicalSupplies, CreatedAt = DateTime.UtcNow,
+            CatalogSettings = new() { Version = 1, MillilitersPerPackage = 500 } };
+        db.Items.Add(item);
+        await db.SaveChangesAsync();
+        var state = new StockDataState();
+        await new PdfStorageService(_database, state).SaveAsync([new() { Code = "138", Name = "Solução do relatório", Unit = "FR" }]);
+        var path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, """[{"Code":"138","Name":"Solução do JSON","Unit":"FR"}]""");
+            var json = new JsonImportService(_database, NullLogger<JsonImportService>.Instance, state);
+            Assert.Equal(0, (await json.ImportStockAsync(path)).ItemsUpdated);
+            var saved = await db.Items.AsNoTracking().Include(i => i.CatalogSettings).SingleAsync();
+            Assert.True(saved.IsActive);
+            Assert.Equal("mL", saved.Unit);
+            Assert.Equal("Solução cadastrada", saved.Name);
+            Assert.Equal(ItemType.MedicalSupplies, saved.ItemType);
+            Assert.Equal(500m, saved.CatalogSettings!.MillilitersPerPackage);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [PostgresFact]
     public async Task ProgressCountsProcessedProductsBeforeTheTransactionIsCommitted()
     {
         await _database.ClearAsync();

@@ -22,10 +22,10 @@
     @if (_open)
     {
         <div class="user-identity-dropdown">
-            <button type="button" class="user-identity-dropdown-item disabled" disabled aria-disabled="true">
+            <a href="/Configuracoes" class="user-identity-dropdown-item" @onclick="ToggleMenu">
                 <i class="bi bi-gear-fill" aria-hidden="true"></i>
                 <span>Configurações</span>
-            </button>
+            </a>
             <form method="post" action="/auth/logout" style="margin: 0;">
                 <button type="submit" class="user-identity-dropdown-item danger">
                     <i class="bi bi-box-arrow-right" aria-hidden="true"></i>

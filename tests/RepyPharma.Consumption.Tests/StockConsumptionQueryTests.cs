@@ -107,10 +107,16 @@ public class StockConsumptionQueryTests(ConsumptionDatabase database) : IClassFi
         Assert.DoesNotContain("Produto NOV", januaryPage);
     }
 
+    private sealed class AnalysisNavigation : NavigationManager
+    {
+        public AnalysisNavigation() => Initialize("http://localhost/", "http://localhost/StockAnalysis");
+    }
+
     private async Task<string> RenderAsync(DateTimeOffset now)
     {
         var clock = new FixedClock(now);
         using var services = new ServiceCollection().AddLogging()
+            .AddSingleton<NavigationManager>(new AnalysisNavigation())
             .AddSingleton<TimeProvider>(clock)
             .AddSingleton<IStockConsumptionQueryService>(_service)
             .AddSingleton<IStockExpiryRiskService>(new StockExpiryRiskService(database, clock))

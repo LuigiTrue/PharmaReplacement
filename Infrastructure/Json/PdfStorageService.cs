@@ -30,7 +30,8 @@ public class PdfStorageService(
         var importedItemCodes = new HashSet<string>();
         var importedBalanceKeys = new HashSet<StockBalanceKey>();
 
-        var itemsByCode = await context.Items.ToDictionaryAsync(item => item.Code);
+        await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(1380997444)");
+        var itemsByCode = await context.Items.Include(i => i.CatalogSettings).ToDictionaryAsync(item => item.Code);
         var locationsByCode = await context.Locations.ToDictionaryAsync(location => location.Code);
 
         var processed = 0;
@@ -64,9 +65,12 @@ public class PdfStorageService(
             }
             else
             {
-                item.Name = produto.Name.Trim();
-                item.Unit = produto.Unit.Trim();
-                item.ItemType = ItemTypeClassifier.ClassifyForStockUpdate(produto.Name, item.ItemType);
+                if (item.CatalogSettings == null)
+                {
+                    item.Name = produto.Name.Trim();
+                    item.Unit = produto.Unit.Trim();
+                    item.ItemType = ItemTypeClassifier.ClassifyForStockUpdate(produto.Name, item.ItemType);
+                }
                 item.IsActive = true;
                 item.UpdatedAt = now;
             }

@@ -294,6 +294,7 @@ public partial class ConsumptionImportService(
             return new MonthlyConsumptionDto
             {
                 SoulMvProductCode = group.Key, Description = blocks[0].Description, Unit = blocks[0].Unit,
+                ReportUnit = CsvReportFormat.CommonUnit(blocks.Select(b => b.Unit)),
                 Year = month.Year, Month = month.Month, TotalQuantity = total, RecordedDays = days,
                 IsComplete = days == DateTime.DaysInMonth(month.Year, month.Month),
                 // No mês em andamento, a média representa somente os dias disponíveis, sem zeros futuros.
@@ -420,6 +421,7 @@ public partial class ConsumptionImportService(
                 entity = new() { ItemId = id, Year = value.Year, Month = value.Month };
                 context.MonthlyConsumptions.Add(entity);
             }
+            entity.ReportUnit = value.ReportUnit;
             entity.TotalQuantity = value.TotalQuantity;
             entity.AverageDailyConsumption = value.AverageDailyConsumption!.Value;
             entity.RecordedDays = value.RecordedDays;

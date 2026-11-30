@@ -5,6 +5,8 @@ public sealed record ConsumptionImportProgressDto(string Message);
 /// <summary>Linha de preço do Soul MV. Setor/espécie são somente contexto da leitura.</summary>
 public sealed record SectorConsumptionRecordDto
 {
+    public string? ReportUnit { get; init; }
+    public DateOnly? ReportMonth { get; init; }
     public long RowNumber { get; init; }
     public string SectorCode { get; init; } = "";
     public string SectorName { get; init; } = "";
@@ -21,6 +23,8 @@ public sealed record SectorConsumptionRecordDto
 /// <summary>Preço positivo único ou custo ponderado setorial para a competência selecionada no card.</summary>
 public sealed record MonthlyProductFinancialDto
 {
+    public string? ReportUnit { get; init; }
+    public DateOnly? ReportMonth { get; init; }
     public string ProductCode { get; init; } = "";
     public string Description { get; init; } = "";
     public decimal? UnitPurchasePrice { get; init; }

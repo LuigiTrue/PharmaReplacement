@@ -25,6 +25,7 @@ public class ConsumptionCardTests
             .AddSingleton<IAuthService>(_ => DispatchProxy.Create<IAuthService, AuthorizedUser>())
             .AddScoped<RepyPharma.Services.Abstractions.LoadingOperationState>()
             .AddSingleton<IConsumptionImportService>(service ?? new())
+            .AddSingleton<IStockEntryImportService>(_ => DispatchProxy.Create<IStockEntryImportService, FinancialStub>())
             .AddSingleton<IMonthlyPriceImportService>(_ => DispatchProxy.Create<IMonthlyPriceImportService, FinancialStub>())
             .AddSingleton<TimeProvider>(new FixedClock(ConsumptionImportTests.Now)).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
@@ -72,6 +73,7 @@ public class ConsumptionCardTests
 
     [Theory]
     [InlineData(ImportKind.Consumption, "daily", "R_CONS_DIARIO")]
+    [InlineData(ImportKind.Entries, "entries", "R_RESUMO_ENTRADA")]
     [InlineData(ImportKind.Financial, "prices", "R_SAI_SETOR_ESP_CONSO")]
     public async Task EachPanelRequiresOnlyItsOwnReport(ImportKind kind, string report, string code)
     {

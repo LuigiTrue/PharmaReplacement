@@ -6,6 +6,7 @@ public class MonthlyConsumption
     public int ItemId { get; set; }
     public int Year { get; set; }
     public int Month { get; set; }
+    public string? ReportUnit { get; set; }
     public decimal TotalQuantity { get; set; }
     public decimal AverageDailyConsumption { get; set; }
     public int RecordedDays { get; set; }

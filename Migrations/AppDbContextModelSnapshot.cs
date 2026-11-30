@@ -497,6 +497,30 @@ namespace RepyPharma.Migrations
                     b.ToTable("items", (string)null);
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.ItemCatalogSettings", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DefaultLocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("MillilitersPerPackage")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("DefaultLocationId");
+
+                    b.ToTable("item_catalog_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_item_catalog_settings_volume", "\"MillilitersPerPackage\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.ItemCriticalityChange", b =>
                 {
                     b.Property<int>("ItemId")
@@ -585,6 +609,9 @@ namespace RepyPharma.Migrations
                     b.Property<int>("RecordedDays")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ReportUnit")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("TotalQuantity")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)");
@@ -628,6 +655,12 @@ namespace RepyPharma.Migrations
 
                     b.Property<DateOnly>("ReferenceMonth")
                         .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ReportMonth")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ReportUnit")
+                        .HasColumnType("text");
 
                     b.Property<decimal?>("UnitPurchasePrice")
                         .HasPrecision(18, 6)
@@ -870,6 +903,96 @@ namespace RepyPharma.Migrations
                     b.ToTable("stock_balances", (string)null);
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.StockEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AverageCost")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("DocumentTypeCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("EntryDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ImportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductDescription")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Sector")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Supplier")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("TotalValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EntryDate");
+
+                    b.HasIndex("ImportId");
+
+                    b.HasIndex("ItemId");
+
+                    b.ToTable("stock_entries", (string)null);
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.StockEntryImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("ReferenceMonth")
+                        .HasColumnType("date");
+
+                    b.Property<string>("SourceFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferenceMonth");
+
+                    b.ToTable("stock_entry_imports", (string)null);
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.Supplier", b =>
                 {
                     b.Property<int>("Id")
@@ -1003,6 +1126,20 @@ namespace RepyPharma.Migrations
                     b.Navigation("Supplier");
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.ItemCatalogSettings", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("RepyPharma.Domain.Entities.Item", null)
+                        .WithOne("CatalogSettings")
+                        .HasForeignKey("RepyPharma.Domain.Entities.ItemCatalogSettings", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.ItemCriticalityChange", b =>
                 {
                     b.HasOne("RepyPharma.Domain.Entities.Item", null)
@@ -1092,6 +1229,23 @@ namespace RepyPharma.Migrations
                     b.Navigation("Location");
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.StockEntry", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.StockEntryImport", null)
+                        .WithMany()
+                        .HasForeignKey("ImportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RepyPharma.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.Batch", b =>
                 {
                     b.Navigation("StockBalances");
@@ -1102,6 +1256,8 @@ namespace RepyPharma.Migrations
                     b.Navigation("AbcClassificationResults");
 
                     b.Navigation("Batches");
+
+                    b.Navigation("CatalogSettings");
 
                     b.Navigation("CriticalityChanges");
 

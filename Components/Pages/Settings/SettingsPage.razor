@@ -1,0 +1,36 @@
+@page "/Configuracoes"
+@page "/User/Settings"
+@layout SettingsLayout
+@attribute [Authorize]
+@using RepyPharma.Components.Pages.User
+
+<PageTitle>Configurações | RepyPharma</PageTitle>
+<div class="settings">
+    <a class="back" href="/Home">← Voltar ao início</a>
+    <header><h1>Configurações</h1></header>
+    <nav aria-label="Seções de configurações">
+        @foreach (var section in Sections)
+        {
+            <a href="@($"/Configuracoes?secao={section.Key}")" aria-current="@(Current == section.Key ? "page" : null)">@section.Label</a>
+        }
+    </nav>
+    @if (Current == "usuario")
+    {
+        <UserSettings />
+    }
+    else
+    {
+        <CatalogPanel @key="(Current, Estoque)" Section="@Current" LocationFilter="@Estoque" />
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "secao")] public string? Section { get; set; }
+    [SupplyParameterFromQuery(Name = "estoque")] public int? Estoque { get; set; }
+    private static readonly (string Key, string Label)[] Sections =
+    [
+        ("usuario", "Usuário"), ("cadastro", "Cadastro de itens"), ("estoque", "Estoque"),
+        ("parametros", "Parâmetros de cálculo"), ("edicao", "Edição de cadastro de itens")
+    ];
+    private string Current => Sections.Any(s => s.Key == Section) ? Section! : "usuario";
+}

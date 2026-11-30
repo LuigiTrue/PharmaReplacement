@@ -4,6 +4,7 @@
 @inject IAuthService AuthService
 @inject RepyPharma.Services.Import.Interfaces.IConsumptionImportService ConsumptionService
 @inject RepyPharma.Services.Import.Interfaces.IMonthlyPriceImportService PriceService
+@inject RepyPharma.Services.Import.Interfaces.IStockEntryImportService EntryService
 @inject ILogger<DataUpdates> Logger
 @implements IAsyncDisposable
 
@@ -11,10 +12,10 @@
 
 <div class="data-updates">
     <header class="du-header">
-        <div><div class="du-eyebrow">GESTÃO HOSPITALAR · ATUALIZAÇÃO DE DADOS</div><h1><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Atualização de Dados</h1><p>Organize o consumo, os preços mensais e o estoque.</p></div>
+        <div><div class="du-eyebrow">GESTÃO HOSPITALAR · ATUALIZAÇÃO DE DADOS</div><h1><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Atualização de Dados</h1><p>Atualize o consumo, os preços, as entradas e o estoque atual.</p></div>
         <div class="du-header-context"><span class="du-demo-badge"><i class="bi bi-circle-fill" aria-hidden="true"></i> Atualização de dados</span><span class="du-muted">Referência: @_today.ToString("dd/MM/yyyy", Br) · horário de Brasília</span></div>
     </header>
-    <p class="du-demo-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Consumo e financeiro: selecione a competência e anexe o CSV correspondente em cada aba. Estoque atual: espelho de estoque em PDF do Soul MV.</p>
+    <p class="du-demo-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Consumo, financeiro e entradas: selecione a competência e anexe o CSV correspondente em cada aba. Estoque atual: espelho de estoque em PDF do Soul MV.</p>
 
     <nav class="du-tabs" role="tablist" aria-label="Tipos de atualização de dados">
         @for (var index = 0; index < TabNames.Length; index++)
@@ -37,16 +38,19 @@
                        OnImported="CompleteImport" OnStockImported="CompleteStock" OnCancel="CloseAttachment" />
     }
     <section id="du-panel-0" role="tabpanel" aria-labelledby="du-tab-0" hidden="@(_activeTab != 0)">
-        <ConsumptionImport Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="OpenConsumptionAttachment" OnImported="CompleteConsumption" OnViewImport="ViewImport" />
+        <ConsumptionImport Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="m => OpenMonthlyAttachment(ImportKind.Consumption, m)" OnImported="CompleteConsumption" OnViewImport="ViewImport" />
     </section>
     <section id="du-panel-2" role="tabpanel" aria-labelledby="du-tab-2" hidden="@(_activeTab != 2)">
         <StockImport Today="_today" Imports="_imports" CanImport="CanImport" OnAttach="OpenStockAttachment" OnViewImport="ViewImport" />
     </section>
     <section id="du-panel-3" role="tabpanel" aria-labelledby="du-tab-3" hidden="@(_activeTab != 3)">
+        <ConsumptionImport Kind="ImportKind.Entries" Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="m => OpenMonthlyAttachment(ImportKind.Entries, m)" OnViewImport="ViewImport" />
+    </section>
+    <section id="du-panel-4" role="tabpanel" aria-labelledby="du-tab-4" hidden="@(_activeTab != 4)">
         <ImportHistory @key="_historyVersion" Imports="_imports" SelectedId="_selectedImportId" />
     </section>
     <section id="du-panel-1" role="tabpanel" aria-labelledby="du-tab-1" hidden="@(_activeTab != 1)">
-        <ConsumptionImport Kind="ImportKind.Financial" Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="OpenFinancialAttachment" OnViewImport="ViewImport" />
+        <ConsumptionImport Kind="ImportKind.Financial" Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="m => OpenMonthlyAttachment(ImportKind.Financial, m)" OnViewImport="ViewImport" />
     </section>
     <footer class="du-footer"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Os meses são disponibilizados automaticamente conforme o calendário. Competências já importadas podem ser atualizadas por um novo arquivo válido.</footer>
 </div>
@@ -56,8 +60,8 @@
     [SupplyParameterFromQuery(Name = "tab")] public string? InitialTab { get; set; }
     public static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
     private static readonly TimeZoneInfo BrasiliaZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-    private static readonly string[] TabNames = ["Consumo", "Financeiro", "Estoque atual", "Histórico de importações"];
-    private static readonly string[] TabIcons = ["bi-calendar3", "bi-currency-dollar", "bi-box-seam", "bi-clock-history"];
+    private static readonly string[] TabNames = ["Consumo", "Financeiro", "Estoque atual", "Entradas", "Histórico de importações"];
+    private static readonly string[] TabIcons = ["bi-calendar3", "bi-currency-dollar", "bi-box-seam", "bi-box-arrow-in-down", "bi-clock-history"];
     private readonly List<ImportRecord> _imports = [];
     private readonly CancellationTokenSource _lifetime = new();
     private DateOnly _today;
@@ -69,11 +73,11 @@
     private bool _disposed;
     private bool CanImport => AuthService.IsInRole("Admin") || AuthService.IsInRole("Farmacia") || AuthService.IsInRole("Almoxarifado");
 
-    public enum ImportKind { Consumption, Stock, Financial }
+    public enum ImportKind { Consumption, Stock, Financial, Entries }
     public sealed record AttachmentRequest(ImportKind Kind, DateOnly ReferenceDate);
     public sealed record ImportRecord(Guid Id, ImportKind Kind, DateOnly ReferenceDate, string FileName,
         DateTimeOffset RegisteredAt, ConsumptionOperationStatus Status, string Detail, DateOnly? RecordedThrough = null);
-    public static string KindLabel(ImportKind kind) => kind switch { ImportKind.Consumption => "Consumo", ImportKind.Financial => "Financeiro", _ => "Estoque atual" };
+    public static string KindLabel(ImportKind kind) => kind switch { ImportKind.Consumption => "Consumo", ImportKind.Financial => "Financeiro", ImportKind.Entries => "Entradas", _ => "Estoque atual" };
     public static string StatusLabel(ConsumptionOperationStatus status) => status == ConsumptionOperationStatus.Completed ? "Concluída" : "Falha";
     public static string StatusClass(ConsumptionOperationStatus status) => status == ConsumptionOperationStatus.Completed ? "du-status du-success" : "du-status du-error";
     public static string PeriodLabel(ImportRecord record) => record.Kind != ImportKind.Stock ? record.ReferenceDate.ToString("MMMM/yyyy", Br) : record.ReferenceDate.ToString("dd/MM/yyyy", Br);
@@ -88,6 +92,7 @@
             var imports = await ConsumptionService.GetImportsAsync(_lifetime.Token);
             _imports.AddRange(imports.Select(r => ToImportRecord(r)));
             _imports.AddRange((await PriceService.GetImportsAsync(_lifetime.Token)).Select(r => ToImportRecord(r, ImportKind.Financial)));
+            _imports.AddRange((await EntryService.GetImportsAsync(_lifetime.Token)).Select(r => ToImportRecord(r, ImportKind.Entries)));
             if (_imports.Count > 0) _firstYear = Math.Min(_firstYear, _imports.Min(i => i.ReferenceDate.Year));
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -100,20 +105,22 @@
     private static ImportRecord ToImportRecord(ConsumptionImportResultDto result, ImportKind kind = ImportKind.Consumption) => new(result.ImportId,
         kind, result.ConsumptionPeriod!.StartDate, result.SourceFileName,
         TimeZoneInfo.ConvertTime(result.CompletedAt!.Value, BrasiliaZone), result.Status,
+        kind == ImportKind.Entries ? $"{result.EntryCount} movimentações de entrada registradas." :
         kind == ImportKind.Financial ? "Valores unitários mensais registrados. Produtos sem preço disponível permanecem sem valor unitário." : $"Consumos gravados até {result.ConsumptionPeriod.EndDate:dd/MM/yyyy}.",
         result.ConsumptionPeriod.EndDate);
     private void CompleteImport(ConsumptionImportResultDto result)
     {
-        if (_attachment?.Kind != ImportKind.Financial) { CompleteConsumption(result); return; }
-        _imports.Insert(0, ToImportRecord(result, ImportKind.Financial));
+        var kind = _attachment?.Kind ?? ImportKind.Consumption;
+        if (kind == ImportKind.Consumption) { CompleteConsumption(result); return; }
+        _imports.Insert(0, ToImportRecord(result, kind));
         _attachment = null; _historyVersion++;
-        _message = "Valores financeiros importados com sucesso.";
+        _message = kind == ImportKind.Entries ? $"{result.EntryCount} entradas de estoque importadas com sucesso." : "Valores financeiros importados com sucesso.";
         if (result.Issues.Count > 0) _message += " Avisos: " + string.Join(" ", result.Issues.Take(5).Select(i => i.Message));
     }
-    private void OpenFinancialAttachment(DateOnly period)
+    private void OpenMonthlyAttachment(ImportKind kind, DateOnly period)
     {
         if (!CanImport || period > new DateOnly(_today.Year, _today.Month, 1) || period.Year < _firstYear) return;
-        _message = null; _attachment = new(ImportKind.Financial, period);
+        _message = null; _attachment = new(kind, period);
     }
     private void CompleteConsumption(ConsumptionImportResultDto result)
     {
@@ -128,7 +135,7 @@
     {
         if (InitialTab == _lastInitialTab) return;
         _lastInitialTab = InitialTab;
-        ChangeTab(InitialTab switch { "stock" => 2, "history" => 3, "financial" => 1, _ => 0 });
+        ChangeTab(InitialTab switch { "stock" => 2, "entries" => 3, "history" => 4, "financial" => 1, _ => 0 });
     }
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
@@ -161,13 +168,6 @@
     }
     private void ChangeTab(int tab) { _activeTab = tab; _attachment = null; _message = null; }
     private void CloseAttachment() => _attachment = null;
-    private void OpenConsumptionAttachment(DateOnly period)
-    {
-        var currentMonth = new DateOnly(_today.Year, _today.Month, 1);
-        if (!CanImport || period > currentMonth || period.Year < _firstYear) return;
-        _message = null;
-        _attachment = new(ImportKind.Consumption, period);
-    }
     private void OpenStockAttachment()
     {
         if (!CanImport) return;
@@ -183,7 +183,7 @@
         _historyVersion++;
         _message = "Estoque atualizado com sucesso a partir do espelho PDF.";
     }
-    private void ViewImport(Guid id) { ChangeTab(3); _selectedImportId = id; _historyVersion++; }
+    private void ViewImport(Guid id) { ChangeTab(4); _selectedImportId = id; _historyVersion++; }
 
     public async ValueTask DisposeAsync()
     {

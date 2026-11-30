@@ -2,7 +2,7 @@ namespace RepyPharma.Models.Analytics;
 
 public sealed record MonthlyImportProductDto(string ProductCode, string Description,
     decimal? TotalQuantity = null, decimal? AverageDailyConsumption = null,
-    decimal? UnitPurchasePrice = null, bool WillCreateItem = false);
+    decimal? UnitPurchasePrice = null, bool WillCreateItem = false, string? ReportUnit = null, DateOnly? ReportMonth = null);
 
 public sealed record MonthlyImportPreviewDto
 {
@@ -12,5 +12,6 @@ public sealed record MonthlyImportPreviewDto
     public DateTimeOffset ExpiresAt { get; init; }
     public IReadOnlyList<MonthlyImportProductDto> Products { get; init; } = [];
     public IReadOnlyList<ConsumptionImportIssueDto> Issues { get; init; } = [];
+    public int? EntryCount { get; init; }
     public bool CanConfirm { get; init; }
 }

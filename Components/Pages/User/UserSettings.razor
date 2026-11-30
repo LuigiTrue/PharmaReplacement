@@ -1,10 +1,8 @@
-@page "/User/Settings"
 @attribute [Authorize]
 @inject IAuthService AuthService
 @inject IUserSettingsService UserSettingsService
 @inject NavigationManager Navigation
 
-<PageTitle>Configurações do usuário</PageTitle>
 
 @if (_loading)
 {

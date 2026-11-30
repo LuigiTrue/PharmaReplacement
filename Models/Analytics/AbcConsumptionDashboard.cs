@@ -1,0 +1,32 @@
+using RepyPharma.Domain.Entities;
+
+namespace RepyPharma.Models.Analytics;
+
+public sealed record AbcMonthOption(DateOnly Month, bool Complete, bool HasAvailablePrice);
+public enum AbcPriceSource { Unavailable, Financial, StockEntries }
+public sealed record AbcPriceReceipt(DateOnly Date, string Invoice, string Supplier, string Unit, decimal Quantity, decimal UnitPrice);
+public sealed record AbcMonthSource(string Code, string Name, ItemType Category, DateOnly Month,
+    decimal Quantity, bool Complete, string ItemUnit, decimal? Price, DateOnly? PriceMonth)
+{
+    public decimal? MillilitersPerPackage { get; init; }
+    public IReadOnlyList<AbcPriceReceipt> Receipts { get; init; } = [];
+}
+public sealed record AbcMonthDetail(DateOnly Month, decimal? Quantity, string? Unit, decimal? Price,
+    DateOnly? PriceMonth, decimal? Value, string? Issue, AbcPriceSource PriceSource = AbcPriceSource.Unavailable)
+{
+    public decimal? SourcePrice { get; init; }
+    public decimal? MillilitersPerPackage { get; init; }
+    public IReadOnlyList<AbcPriceReceipt> Receipts { get; init; } = [];
+}
+public sealed record AbcProduct(string Code, string Name, IReadOnlyList<AbcMonthDetail> Months)
+{
+    public decimal? Value { get; } = Months.Any(m => m.Value.HasValue) ? Months.Sum(m => m.Value ?? 0) : null;
+    public bool HasIssues => Months.Any(m => m.Issue != null);
+    public int? Rank { get; internal set; }
+    public string? Class { get; internal set; }
+    public decimal? Share { get; internal set; }
+    public decimal? Cumulative { get; internal set; }
+}
+public sealed record AbcClassSummary(string Class, int Count, decimal Value, decimal? Share);
+public sealed record AbcDashboardResult(IReadOnlyList<AbcProduct> Products, IReadOnlyList<AbcClassSummary> Classes,
+    IReadOnlyList<DateOnly> EmptyMonths, decimal Total, bool Partial);
