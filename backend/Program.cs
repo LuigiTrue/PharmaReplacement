@@ -37,7 +37,7 @@ builder.Services.AddAntiforgery(o =>
 });
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
-    options.UseNpgsql(DatabaseConnectionString.GetRequired(builder.Configuration));
+    options.UseNpgsql(DatabaseConnectionString.GetRequired(builder.Configuration, builder.Environment.EnvironmentName));
 });
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {

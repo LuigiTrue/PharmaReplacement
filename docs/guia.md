@@ -35,17 +35,14 @@ O build do React também executa a verificação de tipos e escreve em `frontend
 
 ## Configurar a conexão
 
-Para usar contas e dados, o backend precisa de uma conexão autorizada para uma base **existente** e compatível. O nome preferencial é `ConnectionStrings__DefaultConnection`. Também são aceitos `AIVEN_DATABASE_URL`, `DATABASE_URL` e `POSTGRES_URL`, nessa ordem após DefaultConnection. Em Development o projeto mantém o mesmo UserSecretsId. Não grave credenciais em arquivos versionados nem use produção para testes. O host não provisiona banco ou usuário na inicialização.
-
-No Bash, para definir a conexão apenas no terminal do backend, leia o valor sem mostrá-lo ou escrevê-lo no histórico:
+O perfil de desenvolvimento usa `ConnectionStrings:LocalConnection`. O destino padrão em `backend/appsettings.Development.json` é o PostgreSQL local em `127.0.0.1:5432`, banco `repypharm`. Neste computador, a conexão completa está nos User Secrets do projeto. Em outra máquina, salve a conexão local autorizada uma vez, a partir da raiz Git. Este comando solicita a string Npgsql completa (host, porta, banco, usuário e senha) e oculta a digitação.
 
 ```bash
-read -rs -p 'Conexão PostgreSQL autorizada: ' ConnectionStrings__DefaultConnection
-echo
-export ConnectionStrings__DefaultConnection
+python3 -c 'import getpass,json; print(json.dumps({"ConnectionStrings:LocalConnection": getpass.getpass("Conexão PostgreSQL local: ")}))' \
+  | dotnet user-secrets set --project backend/RepyPharma.csproj
 ```
 
-Esse valor pertence ao servidor. Nunca o prefixe com `VITE_`. Para removê-lo do terminal após o uso, execute `unset ConnectionStrings__DefaultConnection`.
+Em Production, configure o segredo `AIVEN_DATABASE_URL` no serviço com a URI de conexão fornecida pelo Aiven. Se o serviço guardava essa URI em `ConnectionStrings__DefaultConnection`, `DATABASE_URL` ou `POSTGRES_URL`, copie o valor para `AIVEN_DATABASE_URL` antes da próxima publicação. A API e a fábrica do EF usam a mesma seleção por ambiente. Segredos pertencem apenas ao backend.
 
 ## Executar e usar hot reload
 
@@ -105,20 +102,25 @@ A pasta publicada é autônoma em relação ao Node e depende do runtime ASP.NET
 
 ## Executar em Docker
 
-A partir da **raiz Git**, com a conexão já exportada no terminal:
+A partir da **raiz Git**, informe a conexão local acessível pelo contêiner. Use `host.docker.internal` como host se o PostgreSQL estiver no Ubuntu hospedeiro e aceitar essa origem.
 
 ```bash
+read -rs -p 'Conexão PostgreSQL local para Docker: ' ConnectionStrings__LocalConnection
+echo
+export ConnectionStrings__LocalConnection
 docker build -t repypharma:local .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -e ASPNETCORE_ENVIRONMENT=Development \
-  -e ConnectionStrings__DefaultConnection repypharma:local
+  --add-host=host.docker.internal:host-gateway \
+  -e ConnectionStrings__LocalConnection repypharma:local
+unset ConnectionStrings__LocalConnection
 ```
 
-Abra `http://localhost:8080`. Development neste comando permite o teste local de cookies via HTTP. O padrão da imagem é Production. Para PostgreSQL na própria máquina, o endereço localhost dentro do contêiner aponta para o contêiner. No Linux, o argumento `--add-host=host.docker.internal:host-gateway` permite usar `host.docker.internal` na conexão se a instância de desenvolvimento aceitar essa origem.
+Abra `http://localhost:8080`. Development neste comando permite o teste local de cookies via HTTP. O padrão da imagem é Production.
 
 ## Publicar no Render futuramente
 
-No Web Service existente, confira o repositório e a branch que estiver autorizada para publicação. Use runtime Docker, contexto na raiz e `./Dockerfile`. Deixe o comando de inicialização a cargo da imagem. Preserve os segredos de conexão já configurados, o ambiente Production e o HTTPS do Render. O host lê `PORT` e escuta em todas as interfaces. Não configure comando de pré-deploy que aplique migrations ou seed.
+No Web Service existente, confira o repositório e a branch que estiver autorizada para publicação. Use runtime Docker, contexto na raiz e `./Dockerfile`. Deixe o comando de inicialização a cargo da imagem. Defina `ASPNETCORE_ENVIRONMENT=Production` e confira o segredo `AIVEN_DATABASE_URL` e o HTTPS do Render. O host lê `PORT` e escuta em todas as interfaces. Não configure comando de pré-deploy que aplique migrations ou seed.
 
 Após uma futura publicação autorizada, confira o carregamento de uma rota React direta, a sessão via HTTPS e o retorno 404 de `/api/inexistente`. As chaves de Data Protection assinam cookies e tickets. A substituição do contêiner com chaves efêmeras pode exigir novo login. A persistência dessas chaves depende da infraestrutura disponível no serviço. [Docker no Render](https://render.com/docs/docker) · [Portas e Web Services](https://render.com/docs/web-services)
 

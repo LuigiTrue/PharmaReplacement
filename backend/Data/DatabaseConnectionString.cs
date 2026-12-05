@@ -4,22 +4,20 @@ namespace RepyPharma.Data;
 
 public static class DatabaseConnectionString
 {
-    private static readonly string[] CandidateKeys =
-    [
-        "ConnectionStrings:DefaultConnection",
-        "AIVEN_DATABASE_URL",
-        "DATABASE_URL",
-        "POSTGRES_URL"
-    ];
-
-    public static string GetRequired(IConfiguration configuration)
+    public static string GetRequired(IConfiguration configuration, string environment)
     {
-        foreach (var key in CandidateKeys)
+        string[] keys = environment switch
         {
-            var rawConnectionString = key == "ConnectionStrings:DefaultConnection"
-                ? configuration.GetConnectionString("DefaultConnection")
-                : configuration[key];
+            _ when string.Equals(environment, Environments.Development, StringComparison.OrdinalIgnoreCase)
+                => ["ConnectionStrings:LocalConnection"],
+            _ when string.Equals(environment, Environments.Production, StringComparison.OrdinalIgnoreCase)
+                => ["AIVEN_DATABASE_URL"],
+            _ => ["ConnectionStrings:DefaultConnection", "AIVEN_DATABASE_URL", "DATABASE_URL", "POSTGRES_URL"]
+        };
 
+        foreach (var key in keys)
+        {
+            var rawConnectionString = configuration[key];
             if (string.IsNullOrWhiteSpace(rawConnectionString))
                 continue;
 
@@ -30,7 +28,7 @@ public static class DatabaseConnectionString
         }
 
         throw new InvalidOperationException(
-            "Connection string do PostgreSQL não configurada. Configure ConnectionStrings__DefaultConnection no Render ou informe uma URI postgres:// em AIVEN_DATABASE_URL.");
+            $"Conexão PostgreSQL ausente no ambiente {environment}. Configure {string.Join(" ou ", keys)}.");
     }
 
     private static string Normalize(string rawConnectionString)
@@ -89,7 +87,7 @@ public static class DatabaseConnectionString
         catch (ArgumentException exception)
         {
             throw new InvalidOperationException(
-                $"A connection string em {sourceKey} está inválida. No Render, configure o nome da variável como AIVEN_DATABASE_URL e o valor como postgres://usuario:senha@host:porta/banco?sslmode=require, sem incluir 'AIVEN_DATABASE_URL=' no valor.",
+                $"A conexão PostgreSQL configurada em {sourceKey} está inválida.",
                 exception);
         }
 
@@ -102,7 +100,7 @@ public static class DatabaseConnectionString
         if (builder.Host.Any(char.IsWhiteSpace))
         {
             throw new InvalidOperationException(
-                $"O Host da connection string em {sourceKey} contém espaço ou quebra de linha. Informe o host do Aiven em uma única linha.");
+                $"O Host da connection string em {sourceKey} contém espaço ou quebra de linha. Informe o host em uma única linha.");
         }
     }
 }
