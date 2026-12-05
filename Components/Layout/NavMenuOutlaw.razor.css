@@ -1,9 +1,0 @@
-.sidebar-nav-outlaw{position:fixed;inset:0 auto 0 0;width:var(--app-sidebar-width);z-index:20;background:var(--app-surface);border-right:1px solid var(--app-border);overflow:hidden;transition:width .15s ease}
-.mark{display:flex;align-items:center;justify-content:center;margin:.75rem auto 1.15rem;width:2.45rem;height:2.45rem;border-radius:10px;background:var(--app-text);color:var(--app-bg);font-size:1.3rem;text-decoration:none}
-ul{list-style:none;margin:0;padding:0 .55rem;display:grid;gap:.28rem}li{min-width:0}
-li ::deep a{display:flex;align-items:center;gap:.7rem;white-space:nowrap;text-decoration:none;color:var(--app-text-muted);border-radius:8px;height:3rem;padding:0 .4rem}
-li ::deep a:hover,li ::deep a:focus-visible,li ::deep a.active{color:var(--app-text);background:var(--app-surface-muted)}li ::deep a.active{box-shadow:inset 2px 0 currentColor}
-.icon{display:grid;place-items:center;min-width:calc(var(--app-sidebar-width) - 2rem)}.nav-text{font-size:.83rem;font-weight:550}
-@media(min-width:721px){.sidebar-nav-outlaw:hover,.sidebar-nav-outlaw:focus-within{width:14rem}.sidebar-nav-outlaw:not(:hover):not(:focus-within) .nav-text{visibility:hidden}.mark{margin-left:calc((var(--app-sidebar-width) - 2.45rem)/2)}}
-@media(max-width:720px){.sidebar-nav-outlaw{inset:auto 0 0;width:100%;height:var(--app-mobile-nav-height);border:0;border-top:1px solid var(--app-border);padding-bottom:env(safe-area-inset-bottom)}.mark,.nav-text{display:none}ul{display:flex;align-items:center;justify-content:space-evenly;height:100%;padding:0 .25rem;gap:.1rem}li{flex:1}li ::deep a{justify-content:center;padding:0}.icon{min-width:0}li ::deep a.active{box-shadow:inset 0 -2px currentColor}}
-@media(prefers-reduced-motion:reduce){.sidebar-nav-outlaw{transition:none}}

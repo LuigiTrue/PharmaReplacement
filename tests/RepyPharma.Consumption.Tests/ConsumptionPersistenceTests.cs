@@ -167,8 +167,8 @@ public sealed class PostgresFactAttribute : FactAttribute
 {
     public PostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CONSUMPTION_TEST_CONNECTION")))
-            Skip = "Configure CONSUMPTION_TEST_CONNECTION para executar a integração em um banco temporário.";
+        if (string.IsNullOrWhiteSpace(ConsumptionDatabase.IsolatedConnection))
+            Skip = "Integração PostgreSQL desabilitada. Requer instância isolada e opt-in explícito.";
     }
 }
 
@@ -176,19 +176,23 @@ public sealed class PostgresTheoryAttribute : TheoryAttribute
 {
     public PostgresTheoryAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CONSUMPTION_TEST_CONNECTION")))
-            Skip = "Configure CONSUMPTION_TEST_CONNECTION para executar a integração em um banco temporário.";
+        if (string.IsNullOrWhiteSpace(ConsumptionDatabase.IsolatedConnection))
+            Skip = "Integração PostgreSQL desabilitada. Requer instância isolada e opt-in explícito.";
     }
 }
 
 public sealed class ConsumptionDatabase : IDbContextFactory<AppDbContext>, IAsyncLifetime
 {
+    internal static string? IsolatedConnection =>
+        Environment.GetEnvironmentVariable("REPY_RUN_POSTGRES_TESTS") == "1"
+            ? Environment.GetEnvironmentVariable("CONSUMPTION_TEST_CONNECTION") : null;
+
     private string? _admin;
     private string? _name;
     private DbContextOptions<AppDbContext>? _options;
     public async Task InitializeAsync()
     {
-        _admin = Environment.GetEnvironmentVariable("CONSUMPTION_TEST_CONNECTION");
+        _admin = ConsumptionDatabase.IsolatedConnection;
         if (string.IsNullOrWhiteSpace(_admin)) return;
         var builder = new NpgsqlConnectionStringBuilder(_admin);
         _name = "repypharma_consumption_test_" + Guid.NewGuid().ToString("N");

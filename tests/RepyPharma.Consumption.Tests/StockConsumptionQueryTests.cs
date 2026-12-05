@@ -1,9 +1,4 @@
-using System.Net;
-using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using RepyPharma.Components.Pages.StockAnalysis;
+using RepyPharma.Services.Import;
 using RepyPharma.Domain.Entities;
 using RepyPharma.Models.Analytics;
 using RepyPharma.Services.Implementatios;
@@ -81,54 +76,12 @@ public class StockConsumptionQueryTests(ConsumptionDatabase database) : IClassFi
         Assert.Null(result.History.Single().KnownValue);
     }
 
-    [PostgresFact]
-    public async Task ScreenUsesTodaysDateInBrasiliaEvenWhenOnlyOtherMonthsWereImported()
+    [Fact]
+    public void BusinessDateRollsOverAtMidnightInBrasilia()
     {
-        await database.ClearAsync();
-        await using var db = database.CreateDbContext();
-        db.MonthlyConsumptions.Add(Monthly(NewItem("NOV"), 11, 10m, 30));
-        var january = Monthly(NewItem("JAN"), 1, 2m, 1, false);
-        january.Year = 2027;
-        db.MonthlyConsumptions.Add(january);
-        await db.SaveChangesAsync();
-
         var midnight = new DateTimeOffset(2027, 1, 1, 3, 0, 0, TimeSpan.Zero);
-        var decemberPage = await RenderAsync(midnight.AddMinutes(-1));
-        Assert.Contains("datetime=\"2026-12-31\"", decemberPage);
-        Assert.Contains(">31/12/2026</time>", decemberPage);
-        Assert.Contains("Nenhum consumo registrado em dezembro/2026.", decemberPage);
-        Assert.DoesNotContain("Produto NOV", decemberPage);
-        Assert.DoesNotContain("Produto JAN", decemberPage);
-
-        var januaryPage = await RenderAsync(midnight);
-        Assert.Contains("datetime=\"2027-01-01\"", januaryPage);
-        Assert.Contains(">01/01/2027</time>", januaryPage);
-        Assert.Contains("Produto JAN", januaryPage);
-        Assert.DoesNotContain("Produto NOV", januaryPage);
-    }
-
-    private sealed class AnalysisNavigation : NavigationManager
-    {
-        public AnalysisNavigation() => Initialize("http://localhost/", "http://localhost/StockAnalysis");
-    }
-
-    private async Task<string> RenderAsync(DateTimeOffset now)
-    {
-        var clock = new FixedClock(now);
-        using var services = new ServiceCollection().AddLogging()
-            .AddSingleton<NavigationManager>(new AnalysisNavigation())
-            .AddSingleton<TimeProvider>(clock)
-            .AddSingleton<IStockConsumptionQueryService>(_service)
-            .AddSingleton<IStockExpiryRiskService>(new StockExpiryRiskService(database, clock))
-            .AddSingleton<IStockTransferQueryService>(new StockTransferQueryService(database))
-            .AddSingleton<StockDataState>()
-            .BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
-        return await renderer.Dispatcher.InvokeAsync(async () =>
-        {
-            var page = await renderer.RenderComponentAsync<StockAnalysis>(ParameterView.Empty);
-            return WebUtility.HtmlDecode(page.ToHtmlString());
-        });
+        Assert.Equal(new DateOnly(2026, 12, 31), ReportCalendar.Today(new FixedClock(midnight.AddMinutes(-1))));
+        Assert.Equal(new DateOnly(2027, 1, 1), ReportCalendar.Today(new FixedClock(midnight)));
     }
 
     [PostgresFact]

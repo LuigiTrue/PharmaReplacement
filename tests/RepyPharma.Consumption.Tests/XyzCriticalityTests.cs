@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RepyPharma.Domain.Entities;
@@ -12,11 +12,10 @@ namespace RepyPharma.Consumption.Tests;
 
 public class XyzCriticalityTests(ConsumptionDatabase database) : IClassFixture<ConsumptionDatabase>
 {
-    private sealed class Auth(string id) : AuthenticationStateProvider
+    private static IHttpContextAccessor Auth(string id) => new HttpContextAccessor
     {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id)], "test"))));
-    }
+        HttpContext = new DefaultHttpContext { User = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id)], "test")) }
+    };
 
     [PostgresFact]
     public async Task PharmacistCanClassifyAnExistingItemAndAssignmentsAreAuditedWithoutDuplicatesOrStaleOverwrites()
@@ -31,7 +30,7 @@ public class XyzCriticalityTests(ConsumptionDatabase database) : IClassFixture<C
         var a = new Item { Code = "001", Name = "Produto A", Unit = "UN", CreatedAt = DateTime.UtcNow };
         db.Items.AddRange(a, new() { Code = "002", Name = "Produto B", Unit = "UN", CreatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();
-        var service = new XyzCriticalityService(database, new Auth(pharmacist.Id), TimeProvider.System);
+        var service = new XyzCriticalityService(database, Auth(pharmacist.Id), TimeProvider.System);
         var filter = new ItemFilterDto { IsActive = true };
         Assert.Equal(2, (await service.GetCriticalityDistributionAsync(filter)).UnclassifiedCount);
         Assert.Equal(2, (await service.GetUnclassifiedItemsAsync(filter, new())).TotalCount);
@@ -70,7 +69,7 @@ public class XyzCriticalityTests(ConsumptionDatabase database) : IClassFixture<C
         var item = new Item { Code = "R", Name = "Produto", Unit = "UN", CreatedAt = DateTime.UtcNow };
         db.Items.Add(item);
         await db.SaveChangesAsync();
-        var service = new XyzCriticalityService(database, new Auth(user.Id), TimeProvider.System);
+        var service = new XyzCriticalityService(database, Auth(user.Id), TimeProvider.System);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.UpdateItemCriticalityAsync(item.Id, new() { Criticality = XyzCriticality.Y }));
         Assert.Empty(await db.ItemCriticalityChanges.ToListAsync());

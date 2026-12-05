@@ -1,16 +1,11 @@
-using System.Reflection;
 using System.Text;
-using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using RepyPharma.Domain.Entities;
-using RepyPharma.Components.Pages.DataUpdates;
 using RepyPharma.Infrastructure.Json;
 using RepyPharma.Services.Import;
-using RepyPharma.Shared.Components;
 using Xunit;
 
 namespace RepyPharma.Consumption.Tests;
@@ -21,47 +16,15 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
     public StockPdfFlowTests(ConsumptionDatabase database) => _database = database;
 
     [Fact]
-    public async Task StockTabAdvertisesPdfInsteadOfCsvOrSimulation()
+    public async Task InvalidPdfNeverReachesPersistence()
     {
-        using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
-        var html = await renderer.Dispatcher.InvokeAsync(async () =>
-        {
-            var root = await renderer.RenderComponentAsync<StockImport>(ParameterView.FromDictionary(new Dictionary<string, object?>
-            {
-                [nameof(StockImport.Today)] = new DateOnly(2026, 11, 24), [nameof(StockImport.CanImport)] = true
-            }));
-            return System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
-        });
-        Assert.Contains("Anexar PDF do estoque", html);
-        Assert.Contains("Relatório de Conferência dos Lotes", html);
-        Assert.Contains("Arquivo .pdf", html);
-        Assert.Contains("10 MB", html);
-        Assert.DoesNotContain("CSV", html);
-        Assert.DoesNotContain("simulado", html);
-    }
-
-    [Fact]
-    public async Task InvalidPdfNeverSavesStockOrReportsSuccess()
-    {
-        var path = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(path, "Não é um PDF de estoque");
-            var component = new InputFileComponent();
-            Set(component, "Parser", new PdfParserService());
-            Set(component, "Storage", new PdfStorageService(new NoDatabaseFactory(), new StockDataState()));
-            var imported = false;
-            Set(component, "OnImported", EventCallback.Factory.Create<string>(this, _ => imported = true));
-            await Import(component, path, "estoque.pdf");
-            Assert.False(imported);
-            Assert.True((bool)Get(component, "_statusIsError")!);
-        }
-        finally { File.Delete(path); }
+        using var stream = new MemoryStream("not a PDF"u8.ToArray());
+        var importer = new StockMirrorImport(new(), new(new NoDatabaseFactory()));
+        await Assert.ThrowsAsync<InvalidDataException>(() => importer.ImportAsync(stream, "estoque.pdf"));
     }
 
     [PostgresFact]
-    public async Task ExistingPdfFlowPersistsStockAndNotifiesOnlyAfterCommit()
+    public async Task ExistingPdfFlowReturnsAfterStockIsCommitted()
     {
         await _database.ClearAsync();
         var path = StockPdfFixture.Create();
@@ -70,25 +33,11 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
             var parser = new PdfParserService();
             var validation = parser.ValidateStockMirrorPdf(path);
             Assert.True(validation.IsValid, validation.Message);
-            var state = new StockDataState();
-            var stockChanged = false;
-            state.OnChange += () => stockChanged = true;
-            var component = new InputFileComponent();
-            Set(component, "Parser", parser);
-            Set(component, "Storage", new PdfStorageService(_database, state));
-            string? imported = null;
-            Set(component, "OnImported", EventCallback.Factory.Create<string>(this, async name =>
-            {
-                // O callback da tela só pode disparar quando o saldo já está disponível em outra conexão.
-                await using var context = _database.CreateDbContext();
-                Assert.Equal(10.5m, (await context.StockBalances.SingleAsync()).Quantity);
-                imported = name;
-            }));
-            await Import(component, path, "Relatorio_Original.PDF");
-            Assert.True(stockChanged);
-            Assert.Equal("Relatorio_Original.PDF", imported);
-            Assert.False((bool)Get(component, "_statusIsError")!);
+            await using var stream = File.OpenRead(path);
+            var count = await new StockMirrorImport(parser, new(_database)).ImportAsync(stream, "Relatorio_Original.PDF");
+            Assert.Equal(1, count);
             await using var check = _database.CreateDbContext();
+            Assert.Equal(10.5m, (await check.StockBalances.SingleAsync()).Quantity);
             Assert.Equal("138", (await check.Items.SingleAsync()).Code);
             Assert.Equal("RESMA", (await check.Items.SingleAsync()).Unit);
             Assert.Equal("L001", (await check.Batches.SingleAsync()).BatchNumber);
@@ -107,15 +56,14 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
             ItemType = ItemType.OfficeSuppliesAndStationery, CreatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();
 
-        var state = new StockDataState();
-        await new PdfStorageService(_database, state).SaveAsync([new() { Code = "138", Name = "Papel A4 extra", Unit = "RESMA" }]);
+        await new PdfStorageService(_database).SaveAsync([new() { Code = "138", Name = "Papel A4 extra", Unit = "RESMA" }]);
         var afterPdf = await db.Items.AsNoTracking().SingleAsync();
         Assert.Equal(ItemType.OfficeSuppliesAndStationery, afterPdf.ItemType);
         var path = Path.GetTempFileName();
         try
         {
             await File.WriteAllTextAsync(path, """[{"Code":"138","Name":"Papel A4 extra branco","Unit":"RESMA"}]""");
-            var json = new JsonImportService(_database, NullLogger<JsonImportService>.Instance, state);
+            var json = new JsonImportService(_database, NullLogger<JsonImportService>.Instance);
             Assert.Equal(1, (await json.ImportStockAsync(path)).ItemsUpdated);
             var afterJson = await db.Items.AsNoTracking().SingleAsync();
             Assert.Equal(ItemType.OfficeSuppliesAndStationery, afterJson.ItemType);
@@ -134,13 +82,12 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
             CatalogSettings = new() { Version = 1, MillilitersPerPackage = 500 } };
         db.Items.Add(item);
         await db.SaveChangesAsync();
-        var state = new StockDataState();
-        await new PdfStorageService(_database, state).SaveAsync([new() { Code = "138", Name = "Solução do relatório", Unit = "FR" }]);
+        await new PdfStorageService(_database).SaveAsync([new() { Code = "138", Name = "Solução do relatório", Unit = "FR" }]);
         var path = Path.GetTempFileName();
         try
         {
             await File.WriteAllTextAsync(path, """[{"Code":"138","Name":"Solução do JSON","Unit":"FR"}]""");
-            var json = new JsonImportService(_database, NullLogger<JsonImportService>.Instance, state);
+            var json = new JsonImportService(_database, NullLogger<JsonImportService>.Instance);
             Assert.Equal(0, (await json.ImportStockAsync(path)).ItemsUpdated);
             var saved = await db.Items.AsNoTracking().Include(i => i.CatalogSettings).SingleAsync();
             Assert.True(saved.IsActive);
@@ -157,7 +104,7 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
     {
         await _database.ClearAsync();
         var progress = new List<(int Processed, int Total)>();
-        var service = new PdfStorageService(_database, new StockDataState());
+        var service = new PdfStorageService(_database);
         var products = new List<ProductStock>
         {
             new() { Code = "101", Name = "Produto A", Unit = "UN" },
@@ -185,13 +132,9 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
         var path = StockPdfFixture.Create();
         try
         {
-            var component = new InputFileComponent();
-            Set(component, "Parser", new PdfParserService());
-            Set(component, "Storage", new PdfStorageService(_database, new StockDataState()));
-            var imported = false;
-            Set(component, "OnImported", EventCallback.Factory.Create<string>(this, _ => imported = true));
-            await Assert.ThrowsAsync<DbUpdateException>(() => Import(component, path, "estoque.pdf"));
-            Assert.False(imported);
+            await using var stream = File.OpenRead(path);
+            var importer = new StockMirrorImport(new(), new(_database));
+            await Assert.ThrowsAsync<DbUpdateException>(() => importer.ImportAsync(stream, "estoque.pdf"));
             await using var context = _database.CreateDbContext();
             Assert.Empty(await context.Items.ToListAsync());
             Assert.Empty(await context.StockBalances.ToListAsync());
@@ -204,10 +147,6 @@ public class StockPdfFlowTests : IClassFixture<ConsumptionDatabase>
         }
     }
 
-    private static Task Import(InputFileComponent component, string path, string name)
-        => (Task)typeof(InputFileComponent).GetMethod("ImportStockMirrorAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, [path, name])!;
-    private static object? Get(object target, string name) => target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target);
-    private static void Set(object target, string name, object value) => target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.SetValue(target, value);
 }
 
 internal static class StockPdfFixture

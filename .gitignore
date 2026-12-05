@@ -2,3 +2,9 @@ bin/
 obj/
 .vscode/
 node_modules/
+frontend/dist/
+artifacts/
+.env
+.env.*
+storage/
+TestResults/

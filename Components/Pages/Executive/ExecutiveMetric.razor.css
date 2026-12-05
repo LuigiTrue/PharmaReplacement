@@ -1,5 +1,0 @@
-.metric{height:100%;padding:1.05rem 1.2rem 1rem;border:1px solid var(--app-border);border-radius:12px;background:var(--app-surface);display:flex;flex-direction:column;gap:.35rem}
-.metric-title,.metric-body{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
-.metric-title{font-size:.82rem;font-weight:600;color:var(--app-text-muted)}.symbol{display:grid;place-items:center;width:1.75rem;height:1.75rem;border:1px solid var(--app-border);border-radius:7px;font-size:.85rem;color:var(--app-text)}
-.metric-body{min-height:3rem}.metric-body strong{font-size:clamp(1.35rem,2vw,2.25rem);font-weight:650;letter-spacing:-.055em;line-height:1.12}.metric-body svg{width:clamp(34px,5vw,80px);min-width:30px;height:30px;color:var(--chart-entry)}
-small,.delta{font-size:.75rem;line-height:1.45;color:var(--app-text-muted)}.delta{color:var(--app-text);font-weight:600}.delta span{color:var(--app-text-muted);font-weight:400}
