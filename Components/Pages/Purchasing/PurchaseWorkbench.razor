@@ -9,59 +9,59 @@
 @inject ILogger<PurchaseWorkbench> Logger
 @inject TimeProvider Clock
 
-<div class="workbench" aria-busy="@_busy">
-    @if (_error != null) { <p class="work-alert" role="alert">@_error</p> }
+<div class="grid gap-3" aria-busy="@_busy">
+    @if (_error != null) { <p class="text-risk" role="alert">@_error</p> }
     @if (_view == null)
     {
-        <div class="work-heading"><div><h2>Gerar Pedido de Compras</h2><p>Informe os dados para analisar a necessidade de cada categoria.</p></div></div>
+        <div class="ui-row"><div><h2>Gerar Pedido de Compras</h2><p>Informe os dados para analisar a necessidade de cada categoria.</p></div></div>
         @if (_canEdit)
         {
-            <form class="work-card" @onsubmit="CreateAsync" @onsubmit:preventDefault>
-                <div class="work-card-heading"><div><h3>Dados do pedido</h3><p>A projeção considera os próximos 30 dias. O preço vem do mês de referência ou, quando ausente, do mês anterior.</p></div></div>
-                <div class="work-fields">
+            <form class="ui-card grid content-start gap-3" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+                <div class="ui-row"><div><h3>Dados do pedido</h3><p>A projeção considera os próximos 30 dias. O preço vem do mês de referência ou, quando ausente, do mês anterior.</p></div></div>
+                <div class="ui-fields">
                     <label>Identificação<input required maxlength="180" placeholder="Ex.: Compra mensal" @bind="_draft.Description" /></label>
                     <label>Data de referência<input type="date" required @bind="_draft.Reference" /></label>
                     <label>Responsável<input required maxlength="180" @bind="_draft.Owner" /></label>
-                    <label class="work-wide">Observações<textarea rows="3" @bind="_draft.Notes"></textarea></label>
+                    <label class="col-span-full">Observações<textarea rows="3" @bind="_draft.Notes"></textarea></label>
                 </div>
-                <div class="work-actions"><button type="submit" class="work-primary" disabled="@_busy"><i class="bi bi-magic" aria-hidden="true"></i> Gerar pedido</button></div>
+                <div class="ui-row"><button type="submit" class="ui-primary" disabled="@_busy">Gerar pedido</button></div>
             </form>
         }
         else
         {
-            <p class="work-notice">Seu perfil permite consultar pedidos.</p>
+            <p class="ui-notice">Seu perfil permite consultar pedidos.</p>
         }
     }
     else
     {
         var header = _view.Header;
-        <div class="work-heading"><div><h2>@header.Description</h2><p>Referência @Date(header.Reference) · @header.Owner · @(header.Complete ? "Concluído" : "Em aberto")</p></div>
-            <button type="button" class="work-secondary" disabled="@_busy" @onclick="BackAsync">Voltar ao acompanhamento</button></div>
-        <div class="work-metrics">
-            <article><span><i class="bi bi-wallet2" aria-hidden="true"></i> Previsão de valor total da compra</span><strong>@Total(_view.Lines)</strong><small>Quantidade aprovada · preço salvo na geração</small></article>
+        <div class="ui-row"><div><h2>@header.Description</h2><p>Referência @Date(header.Reference) · @header.Owner · @(header.Complete ? "Concluído" : "Em aberto")</p></div>
+            <button type="button" class="ui-button" disabled="@_busy" @onclick="BackAsync">Voltar ao acompanhamento</button></div>
+        <div class="ui-metrics">
+            <article><span>Previsão de valor total da compra</span><strong>@Total(_view.Lines)</strong><small>Quantidade aprovada · preço salvo na geração</small></article>
             @for (var i = 0; i < Sections.Names.Length; i++)
             {
                 var section = i;
-                <article><span><i class="bi bi-grid-1x2" aria-hidden="true"></i> @Sections.Names[section]</span><strong>@Total(_view.Lines.Where(l => l.Section == section))</strong><small>Valor estimado da categoria</small></article>
+                <article><span>@Sections.Names[section]</span><strong>@Total(_view.Lines.Where(l => l.Section == section))</strong><small>Valor estimado da categoria</small></article>
             }
         </div>
-        <p class="work-notice"><i class="bi bi-info-circle" aria-hidden="true"></i> A aprovação registra as quantidades para lançamento no SOULMV. Ao gerar ou recalcular, a projeção soma os saldos utilizáveis de todos os locais e considera as entradas confirmadas registradas no pedido. Um traço em trânsito indica que as ordens ainda precisam ser conferidas.</p>
+        <p class="ui-notice">A aprovação registra as quantidades para lançamento no SOULMV. Ao gerar ou recalcular, a projeção soma os saldos utilizáveis de todos os locais e considera as entradas confirmadas registradas no pedido. Um traço em trânsito indica que as ordens ainda precisam ser conferidas.</p>
         @if (!header.Complete && !CurrentProjection)
         {
-            <p class="work-alert">Recalcule o pedido para atualizar todas as categorias com a projeção de 30 dias e os preços de referência.</p>
+            <p class="text-risk">Recalcule o pedido para atualizar todas as categorias com a projeção de 30 dias e os preços de referência.</p>
         }
         @if (ReviewableLines.Any())
         {
-            <details class="work-card"><summary>Conferência de produtos · @Pending.Count() sem sugestão</summary>
+            <details class="ui-card grid content-start gap-3"><summary>Conferência de produtos · @Pending.Count() sem sugestão</summary>
                 <p>Consulte o saldo e as ordens em trânsito por produto. Itens sem sugestão ficam fora do valor estimado.</p>
-                <div class="work-fields"><label>Buscar produto para conferência<input type="search" @bind="_pendingSearch" @bind:event="oninput" @bind:after="() => { _pendingItem = 0; _reviewItem = null; }" placeholder="Código ou descrição" /></label>
+                <div class="ui-fields"><label>Buscar produto para conferência<input type="search" @bind="_pendingSearch" @bind:event="oninput" @bind:after="() => { _pendingItem = 0; _reviewItem = null; }" placeholder="Código ou descrição" /></label>
                     <label>Produto<select @bind="_pendingItem" @bind:after="() => _reviewItem = null"><option value="0">Selecione</option>
                     @foreach (var l in ReviewableLines.Where(l => l.Name.Contains(_pendingSearch.Trim(), StringComparison.CurrentCultureIgnoreCase) || l.Code.Contains(_pendingSearch.Trim(), StringComparison.OrdinalIgnoreCase)).Take(100))
                     { <option value="@l.ItemId">@l.Code · @l.Name@(l.Suggested == null ? " · Sem sugestão" : "")</option> }
                     </select></label></div>
                 @if (_pendingItem != 0 && ReviewableLines.FirstOrDefault(l => l.ItemId == _pendingItem) is { } pending)
                 {
-                    <button type="button" class="work-secondary" aria-expanded="@(_reviewItem == _pendingItem ? "true" : "false")" @onclick="() => _reviewItem = _reviewItem == _pendingItem ? null : _pendingItem">Conferir produto</button>
+                    <button type="button" class="ui-button" aria-expanded="@(_reviewItem == _pendingItem ? "true" : "false")" @onclick="() => _reviewItem = _reviewItem == _pendingItem ? null : _pendingItem">Conferir produto</button>
                     @if (_reviewItem == _pendingItem)
                     {
                         <PurchaseLineAnalysis @key="(header.Id, header.Version, pending.ItemId)" Header="header" Line="pending">
@@ -77,54 +77,54 @@
         }
         @if (Unclassified.Count > 0 && Editable)
         {
-            <details class="work-card"><summary>Produtos sem categoria · @Unclassified.Count</summary>
-                <div class="work-fields"><label>Buscar produto<input type="search" @bind="_catalogSearch" @bind:event="oninput" placeholder="Código ou descrição" /></label>
+            <details class="ui-card grid content-start gap-3"><summary>Produtos sem categoria · @Unclassified.Count</summary>
+                <div class="ui-fields"><label>Buscar produto<input type="search" @bind="_catalogSearch" @bind:event="oninput" placeholder="Código ou descrição" /></label>
                     <label>Produto<select @bind="_unclassified"><option value="0">Selecione</option>@foreach (var l in Unclassified.Where(l => l.Name.Contains(_catalogSearch.Trim(), StringComparison.CurrentCultureIgnoreCase) || l.Code.Contains(_catalogSearch.Trim(), StringComparison.OrdinalIgnoreCase)).Take(100)) { <option value="@l.ItemId">@l.Code · @l.Name</option> }</select></label>
                     <label>Categoria<select @bind="_classification">@for (var i = 0; i < Sections.Names.Length; i++) { <option value="@i">@Sections.Names[i]</option> }</select></label></div>
-                <button type="button" class="work-secondary" disabled="@(_busy || _unclassified == 0)" @onclick="ClassifyAsync">Salvar categoria</button>
+                <button type="button" class="ui-button" disabled="@(_busy || _unclassified == 0)" @onclick="ClassifyAsync">Salvar categoria</button>
             </details>
         }
-        <div class="work-card">
-            <div class="work-card-heading"><div><h3>Itens do pedido</h3><p>A quantidade aprovada começa com a sugestão. Ajuste na unidade do produto ou informe zero para retirá-lo da compra.</p></div></div>
-            <div class="work-filters">
+        <div class="ui-card grid content-start gap-3">
+            <div class="ui-row"><div><h3>Itens do pedido</h3><p>A quantidade aprovada começa com a sugestão. Ajuste na unidade do produto ou informe zero para retirá-lo da compra.</p></div></div>
+            <div class="ui-filters">
                 <label>Categoria<select @bind="_section" @bind:after="SelectSection"><option value="-2">Todas as categorias</option>@for (var i = 0; i < Sections.Names.Length; i++) { <option value="@i">@Sections.Names[i]</option> }</select></label>
-                <label class="work-grow">Buscar produto<input type="search" placeholder="Código ou descrição" @bind="_search" @bind:event="oninput" @bind:after="ResetPage" /></label>
-                @if (Editable) { <button type="button" class="work-secondary" disabled="@_busy" @onclick="GenerateAsync">Recalcular pedido</button> }
+                <label class="grow basis-52">Buscar produto<input type="search" placeholder="Código ou descrição" @bind="_search" @bind:event="oninput" @bind:after="ResetPage" /></label>
+                @if (Editable) { <button type="button" class="ui-button" disabled="@_busy" @onclick="GenerateAsync">Recalcular pedido</button> }
             </div>
             @if (_section >= 0 && _stagePolicy != null)
             {
                 var stage = _view.Header.Stages.Single(s => s.Section == _section);
-                <details class="work-settings">
+                <details class="space-y-4">
                     <summary>Cobertura de @Sections.Names[_section] · @stage.Generated?.ToString("dd/MM/yyyy")</summary>
-                    <fieldset class="work-fieldset" disabled="@(!Editable || _busy)">
-                        <div class="work-fields">
+                    <fieldset class="space-y-3" disabled="@(!Editable || _busy)">
+                        <div class="ui-fields">
                             <label>Prazo de reposição (dias)<input type="number" min="0" max="365" @bind="_stagePolicy.Lead" /></label>
                             <label>Segurança<select @bind="StageSafety"><option value="days">Dias de consumo</option><option value="percent">Percentual da demanda</option></select></label>
                             <label>Valor da segurança<input type="number" min="0" step="any" @bind="_stagePolicy.Safety" /></label>
                         </div>
                         <p>Horizonte da geração salva: @_stagePolicy.Horizon dias.</p>
-                        @if (Editable) { <button type="button" class="work-secondary" @onclick="GenerateSectionAsync">Recalcular categoria</button> }
+                        @if (Editable) { <button type="button" class="ui-button" @onclick="GenerateSectionAsync">Recalcular categoria</button> }
                     </fieldset>
                     <p>@(stage.Complete ? "Categoria concluída" : stage.Generated.HasValue ? "Em revisão" : "Aguardando geração")</p>
                 </details>
             }
-            <div class="work-scroll"><table class="work-table"><thead><tr><th>Produto</th>
-                <th scope="col" class="consumption-heading">Consumo dos últimos 3 meses
-                    <div class="consumption-months">@foreach (var month in _view.HistoryMonths)
+            <div class="ui-table-scroll"><table class="min-w-full [&_td:nth-child(n+3)]:text-right [&_th:nth-child(n+3)]:text-right"><thead><tr><th>Produto</th>
+                <th scope="col" class="min-w-36 text-center">Consumo dos últimos 3 meses
+                    <div class="grid grid-cols-3 gap-2">@foreach (var month in _view.HistoryMonths)
                     { <time datetime="@month.ToString("yyyy-MM")">@month.ToString("MMM/yy", Br).Replace(".", "")</time> }</div>
                 </th><th>Saldo</th><th>Em trânsito</th><th>Sugestão</th><th>Qtd. aprovada</th><th>Valor estimado</th></tr></thead><tbody>
             @foreach (var line in PageLines)
             {
                 var expanded = _expandedItem == line.ItemId;
                 var panelId = $"analysis-{line.ItemId}";
-                <tr @key="line.ItemId" class="item-row @(expanded ? "expanded" : "")" @onclick="() => ToggleItem(line.ItemId)">
-                    <td><button type="button" class="item-toggle" aria-label="@($"Análise de {line.Name}")" aria-expanded="@(expanded ? "true" : "false")"
-                                aria-controls="@(expanded ? panelId : null)"><span class="item-chevron" aria-hidden="true">›</span>@line.Name</button><small>@line.Code · @line.Unit · @(line.Section < 0 ? "Sem categoria" : Sections.Names[line.Section])</small><small>@Status(line)</small></td>
+                <tr @key="line.ItemId" class="cursor-pointer @(expanded ? "bg-layer" : "")" @onclick="() => ToggleItem(line.ItemId)">
+                    <td><button type="button" class="group inline-flex items-center gap-1 border-0 bg-transparent p-0 text-left font-semibold text-link" aria-label="@($"Análise de {line.Name}")" aria-expanded="@(expanded ? "true" : "false")"
+                                aria-controls="@(expanded ? panelId : null)"><span class="group-aria-expanded:rotate-90" aria-hidden="true">›</span>@line.Name</button><small>@line.Code · @line.Unit · @(line.Section < 0 ? "Sem categoria" : Sections.Names[line.Section])</small><small>@Status(line)</small></td>
                     <td><PurchaseConsumptionBars Months="_view.HistoryMonths" Consumption="_view.Consumption" Line="line" /></td>
                     <td>@Num(line.Stock)</td><td>@Num(line.Incoming)</td><td>@Num(line.Suggested)</td><td>
                         @if (Editable && CurrentProjection)
                         {
-                            <input class="work-quantity" @onclick:stopPropagation @onclick="() => ToggleItem(line.ItemId, focusPanel: false)" type="number" min="0" step="any" disabled="@_busy"
+                            <input class="min-w-20 max-w-28 text-right" @onclick:stopPropagation @onclick="() => ToggleItem(line.ItemId, focusPanel: false)" type="number" min="0" step="any" disabled="@_busy"
                                    aria-label="@($"Quantidade aprovada de {line.Name} ({line.Unit})")"
                                    aria-invalid="@(Quantity(line) is null or < 0 ? "true" : "false")"
                                    value="@Quantity(line)?.ToString(CultureInfo.InvariantCulture)" @oninput="e => EditQuantity(line, e)" />
@@ -134,7 +134,7 @@
                 </tr>
                 @if (expanded)
                 {
-                    <tr class="item-expansion" @key="panelId"><td colspan="7" id="@panelId"><PurchaseLineAnalysis
+                    <tr class="bg-layer" @key="panelId"><td colspan="7" id="@panelId"><PurchaseLineAnalysis
                         @key="(header.Id, header.Version, line.ItemId)" Header="header" Line="line"
                         OnPanelReady="panel => FocusPanelAsync(line.ItemId, panel)" /></td></tr>
                 }
@@ -142,19 +142,19 @@
             </tbody></table></div>
             @if (FilteredLines.Count > 0)
             {
-                <p class="consumption-key"><span class="hatch-swatch" aria-hidden="true"></span> Mês parcial · 0 = consumo líquido zero · — = sem registros</p>
+                <p class="text-xs text-subtle"><span class="inline-block size-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--chart-entry)_0_2px,transparent_2px_4px)] bg-transparent! ring-1 ring-inset ring-series" aria-hidden="true"></span> Mês parcial · 0 = consumo líquido zero · — = sem registros</p>
             }
-            @if (FilteredLines.Count == 0) { <p class="work-empty">Nenhum item com compra sugerida para esta seleção.</p> }
-            <div class="work-pagination"><span>@FilteredLines.Count produto(s) · página @(_page + 1) de @Pages</span>
-                <div><button type="button" class="work-secondary" disabled="@(_page == 0)" @onclick="() => ChangePage(_page - 1)">Anterior</button>
-                    <button type="button" class="work-secondary" disabled="@(_page + 1 >= Pages)" @onclick="() => ChangePage(_page + 1)">Próxima</button></div></div>
+            @if (FilteredLines.Count == 0) { <p class="py-5 text-sm text-subtle">Nenhum item com compra sugerida para esta seleção.</p> }
+            <div class="border-y border-edge py-2"><span>@FilteredLines.Count produto(s) · página @(_page + 1) de @Pages</span>
+                <div><button type="button" class="ui-button" disabled="@(_page == 0)" @onclick="() => ChangePage(_page - 1)">Anterior</button>
+                    <button type="button" class="ui-button" disabled="@(_page + 1 >= Pages)" @onclick="() => ChangePage(_page + 1)">Próxima</button></div></div>
             @if (Editable && CurrentProjection)
             {
-                @if (InvalidQuantity) { <p role="alert" class="work-alert">Preencha a quantidade aprovada com um número igual ou maior que zero.</p> }
-                <p class="work-notice">A aprovação inclui os itens com quantidade positiva de todas as páginas e categorias. Produtos sem categoria ou sem sugestão ficam fora do pedido.</p>
-                <div class="work-actions">
-                    @if (_edits.Count > 0) { <button type="button" class="work-secondary" disabled="@(_busy || InvalidQuantity)" @onclick="SaveDraftAsync">Salvar quantidades</button> }
-                    <button type="button" class="work-primary" disabled="@(_busy || InvalidQuantity || !_view.Lines.Any(l => l.Suggested > 0 && Quantity(l) > 0))" @onclick="ApproveAsync"><i class="bi bi-check2-all" aria-hidden="true"></i> Aprovar pedido completo</button>
+                @if (InvalidQuantity) { <p role="alert" class="text-risk">Preencha a quantidade aprovada com um número igual ou maior que zero.</p> }
+                <p class="ui-notice">A aprovação inclui os itens com quantidade positiva de todas as páginas e categorias. Produtos sem categoria ou sem sugestão ficam fora do pedido.</p>
+                <div class="ui-row">
+                    @if (_edits.Count > 0) { <button type="button" class="ui-button" disabled="@(_busy || InvalidQuantity)" @onclick="SaveDraftAsync">Salvar quantidades</button> }
+                    <button type="button" class="ui-primary" disabled="@(_busy || InvalidQuantity || !_view.Lines.Any(l => l.Suggested > 0 && Quantity(l) > 0))" @onclick="ApproveAsync">Aprovar pedido completo</button>
                 </div>
             }
         </div>

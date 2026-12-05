@@ -85,6 +85,7 @@ public class JsonImportService(
             }
 
             await context.SaveChangesAsync();
+            await InventoryPositionCapture.RecordAsync(context, DateTime.UtcNow);
             await transaction.CommitAsync();
         }
         catch (DbUpdateException ex)

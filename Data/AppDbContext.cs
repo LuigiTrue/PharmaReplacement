@@ -218,6 +218,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<InventoryPosition>(entity =>
+        {
+            entity.ToTable("inventory_positions");
+            entity.HasKey(p => new { p.Month, p.LocationId, p.ItemId });
+            entity.HasOne(p => p.Item).WithMany().HasForeignKey(p => p.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Location>().WithMany().HasForeignKey(p => p.LocationId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<ItemCatalogSettings>(entity =>
         {
             entity.ToTable("item_catalog_settings", table =>

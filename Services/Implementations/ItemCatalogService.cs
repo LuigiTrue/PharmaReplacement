@@ -38,6 +38,7 @@ public sealed class ItemCatalogService(IDbContextFactory<AppDbContext> factory, 
             Id = i.Id, Code = i.Code, Name = i.Name, Unit = i.Unit, ItemType = i.ItemType,
             Version = i.CatalogSettings == null ? 0 : i.CatalogSettings.Version,
             DefaultLocationId = i.CatalogSettings!.DefaultLocationId,
+            MaximumStock = i.CatalogSettings!.MaximumStock,
             MillilitersPerPackage = i.CatalogSettings.MillilitersPerPackage
         }).SingleOrDefaultAsync();
     }
@@ -50,6 +51,7 @@ public sealed class ItemCatalogService(IDbContextFactory<AppDbContext> factory, 
         var unit = form.Unit.Trim();
         if (code.Length is 0 or > 50 || name.Length is 0 or > 255 || unit.Length is 0 or > 100 || !Enum.IsDefined(form.ItemType))
             throw new ArgumentException("Confira o código, a descrição, o tipo e a unidade de consumo.");
+        if (form.MaximumStock is <= 0) throw new ArgumentException("O estoque máximo deve ser maior que zero.");
         if (form.MillilitersPerPackage is <= 0 || (form.MillilitersPerPackage.HasValue && !unit.Equals("mL", StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException("A conversão exige consumo em mL e um volume de embalagem maior que zero.");
 
@@ -81,6 +83,7 @@ public sealed class ItemCatalogService(IDbContextFactory<AppDbContext> factory, 
         item.UpdatedAt = DateTime.UtcNow;
         item.CatalogSettings ??= new();
         item.CatalogSettings.DefaultLocationId = form.DefaultLocationId;
+        item.CatalogSettings.MaximumStock = form.MaximumStock;
         item.CatalogSettings.MillilitersPerPackage = form.MillilitersPerPackage;
         item.CatalogSettings.Version++;
         await db.SaveChangesAsync();

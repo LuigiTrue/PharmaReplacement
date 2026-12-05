@@ -5,10 +5,10 @@
 @using RepyPharma.Components.Pages.User
 
 <PageTitle>Configurações | RepyPharma</PageTitle>
-<div class="settings">
-    <a class="back" href="/Home">← Voltar ao início</a>
+<div class="ui-page">
+    <a class="ui-ghost" href="/Home">← Voltar ao início</a>
     <header><h1>Configurações</h1></header>
-    <nav aria-label="Seções de configurações">
+    <nav class="ui-tabs" aria-label="Seções de configurações">
         @foreach (var section in Sections)
         {
             <a href="@($"/Configuracoes?secao={section.Key}")" aria-current="@(Current == section.Key ? "page" : null)">@section.Label</a>
@@ -16,7 +16,7 @@
     </nav>
     @if (Current == "usuario")
     {
-        <UserSettings />
+        <UserSettings AdminPasswordRequests="AdminPasswordRequests" />
     }
     else
     {
@@ -25,6 +25,7 @@
 </div>
 
 @code {
+    [SupplyParameterFromQuery] public bool AdminPasswordRequests { get; set; }
     [SupplyParameterFromQuery(Name = "secao")] public string? Section { get; set; }
     [SupplyParameterFromQuery(Name = "estoque")] public int? Estoque { get; set; }
     private static readonly (string Key, string Label)[] Sections =

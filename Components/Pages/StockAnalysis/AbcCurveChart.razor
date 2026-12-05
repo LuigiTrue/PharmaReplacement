@@ -1,6 +1,9 @@
-<section class="curve-card" aria-labelledby="curve-heading">
+<section class="curve-card @(Compact ? "compact" : "")" aria-label="Curva acumulada">
+    @if (!Compact)
+    {
     <h2 id="curve-heading">Curva acumulada</h2>
     <p>Participação no valor classificado, por posição no ranking</p>
+    }
     @if (Ranked.Length == 0)
     {
         <p class="chart-empty">A curva estará disponível quando houver valor positivo classificado.</p>
@@ -14,9 +17,9 @@
                     <div class="grid-line @(level is 80 or 95 ? "cut" : "")" style="@($"bottom:{level}%")"><span>@level%</span></div>
                 }
                 <svg viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true">
-                    <defs><linearGradient id="abc-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0%" stop-color="#8b5cf6" stop-opacity=".32"/><stop offset="100%" stop-color="#8b5cf6" stop-opacity=".02"/></linearGradient></defs>
+                    <defs><linearGradient id="abc-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0%" stop-color="var(--chart-entry)" stop-opacity=".32"/><stop offset="100%" stop-color="var(--chart-entry)" stop-opacity=".02"/></linearGradient></defs>
                     <polygon points="@Area" fill="url(#abc-fill)" />
-                    <polyline points="@Points" fill="none" stroke="#9771f5" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+                    <polyline points="@Points" fill="none" stroke="var(--chart-entry)" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
                 </svg>
             </div>
             <div class="axis"><span>0</span><span>Posição por valor consumido</span><span>@Ranked.Length</span></div>
@@ -24,6 +27,7 @@
     }
 </section>
 @code {
+    [Parameter] public bool Compact { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<AbcProduct> Products { get; set; } = [];
     private AbcProduct[] Ranked = [];
     private string Points = "", Area = "";

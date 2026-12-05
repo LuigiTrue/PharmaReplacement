@@ -1,0 +1,60 @@
+<section class="grid-panel" aria-labelledby="inventory-title">
+    <div class="head"><div><h2 id="inventory-title" @ref="_heading" tabindex="-1">Detalhamento do estoque</h2><p>@Caption</p></div>
+        <div class="controls"><label>Buscar produto<input type="search" placeholder="Código ou descrição" @bind="_term" @bind:event="oninput" @bind:after="Filter" /></label>
+        <label>Status<select aria-label="Status do estoque" @bind="_status" @bind:after="Filter"><option value="">Todos os status</option>
+            @foreach (var status in Statuses) { <option value="@status">@StatusLabel(status)</option> }
+        </select></label>
+        <label>Criticidade<select aria-label="Criticidade do estoque" @bind="_group" @bind:after="Filter"><option value="">Todas</option>
+            @foreach (var group in Groups) { <option value="@group">@group</option> }
+        </select></label></div>
+    </div>
+    <div class="scroll" tabindex="0" aria-label="Posições de estoque"><table><thead><tr><th>Produto</th><th>Status</th><th>XYZ</th><th>Unidade</th><th class="num">Mínimo</th><th class="num">Atual</th><th class="num">Máximo</th><th>Nível</th><th class="num">Valor estimado</th></tr></thead><tbody>
+        @foreach (var row in _filtered.Skip((_page-1)*Size).Take(Size))
+        {
+            <tr @key="row.Code"><th scope="row">@row.Name<small>@row.Code</small></th><td><span class="status @Tone(row.Status)">@StatusLabel(row.Status)</span></td><td>@(row.Criticality?.ToString() ?? "Sem XYZ")</td><td>@row.Unit</td>
+                <td class="num">@Number(row.Minimum)</td><td class="num"><b>@Number(row.Quantity)</b></td><td class="num">@Number(row.Maximum)</td>
+                <td>@if ((row.Maximum ?? row.Minimum) is decimal limit && limit > 0)
+                    { <progress class="@Tone(row.Status)" max="@limit.ToString(CultureInfo.InvariantCulture)" value="@Math.Clamp(row.Quantity,0,limit).ToString(CultureInfo.InvariantCulture)" aria-label="@(row.Maximum.HasValue ? "Saldo em relação ao máximo" : "Saldo em relação ao mínimo")" title="@(row.Maximum.HasValue ? "Em relação ao máximo" : "Em relação ao mínimo")"></progress> }
+                    else { <span class="muted" title="Faixa sem referência cadastrada">—</span> }</td>
+                <td class="num">@Money(row.Value)</td></tr>
+        }
+    </tbody></table>
+    @if (_filtered.Length == 0) { <p class="empty" role="status">Nenhuma posição corresponde aos filtros.</p> }
+    </div>
+    <footer><span>@_filtered.Length produtos · Página @_page de @Pages</span><div><button disabled="@(_page == 1)" @onclick="()=>_page--">Anterior</button> <button disabled="@(_page >= Pages)" @onclick="()=>_page++">Próxima</button></div></footer>
+</section>
+@code {
+    [Parameter] public InventoryLine[] Lines { get; set; } = [];
+    [Parameter] public string Caption { get; set; } = "";
+    private const int Size = 25;
+    [Parameter] public bool Local { get; set; }
+    private string StatusLabel(string status) => Local && status == "Sem mínimo" ? "Sem limite local" : status;
+    private static readonly string[] Groups = ["Z","Y","X","Sem XYZ"];
+    private string _group = "";
+    private ElementReference _heading;
+    public async Task InspectAsync(string group, string status)
+    {
+        _group = group;
+        _status = status;
+        _term = "";
+        Filter();
+        StateHasChanged();
+        await _heading.FocusAsync();
+    }
+    internal static readonly string[] Statuses = ["Ruptura","Reposição","Saudável","Acima do máximo","Sem mínimo"];
+    private string _term = "", _status = "";
+    private int _page = 1;
+    private InventoryLine[] _filtered = [];
+    private int Pages => Math.Max(1, (_filtered.Length + Size - 1) / Size);
+    protected override void OnParametersSet() => Filter();
+    private void Filter()
+    {
+        var term = _term.Trim();
+        _filtered = Lines.Where(r => (_status == "" || r.Status == _status) &&
+            (_group == "" || (r.Criticality?.ToString() ?? "Sem XYZ") == _group) &&
+            (r.Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            Br.CompareInfo.IndexOf(r.Name, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)).ToArray();
+        _page = 1;
+    }
+    private static string Tone(string status) => status switch { "Ruptura" => "risk", "Reposição" or "Acima do máximo" => "watch", "Saudável" => "ok", _ => "neutral" };
+}

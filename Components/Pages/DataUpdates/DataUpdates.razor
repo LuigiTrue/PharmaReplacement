@@ -10,49 +10,49 @@
 
 <PageTitle>Atualização de Dados | RepyPharma</PageTitle>
 
-<div class="data-updates">
-    <header class="du-header">
-        <div><div class="du-eyebrow">GESTÃO HOSPITALAR · ATUALIZAÇÃO DE DADOS</div><h1><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Atualização de Dados</h1><p>Atualize o consumo, os preços, as entradas e o estoque atual.</p></div>
-        <div class="du-header-context"><span class="du-demo-badge"><i class="bi bi-circle-fill" aria-hidden="true"></i> Atualização de dados</span><span class="du-muted">Referência: @_today.ToString("dd/MM/yyyy", Br) · horário de Brasília</span></div>
+<div class="ui-page">
+    <header class="ui-row">
+        <div><div class="text-[.72rem] font-semibold tracking-wide text-subtle">GESTÃO HOSPITALAR · ATUALIZAÇÃO DE DADOS</div><h1>Atualização de Dados</h1><p>Atualize o consumo, os preços, as entradas e o estoque atual.</p></div>
+        <div class="grid gap-1 text-xs sm:justify-items-end"><span class="ui-badge">Atualização de dados</span><span class="text-xs text-subtle">Referência: @_today.ToString("dd/MM/yyyy", Br) · horário de Brasília</span></div>
     </header>
-    <p class="du-demo-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Consumo, financeiro e entradas: selecione a competência e anexe o CSV correspondente em cada aba. Estoque atual: espelho de estoque em PDF do Soul MV.</p>
+    <p class="ui-notice">Consumo, financeiro e entradas: selecione a competência e anexe o CSV correspondente em cada aba. Estoque atual: espelho de estoque em PDF do Soul MV.</p>
 
-    <nav class="du-tabs" role="tablist" aria-label="Tipos de atualização de dados">
+    <nav class="ui-tabs" role="tablist" aria-label="Tipos de atualização de dados">
         @for (var index = 0; index < TabNames.Length; index++)
         {
             var tab = index;
-            <button type="button" id="@($"du-tab-{tab}")" role="tab" aria-controls="@($"du-panel-{tab}")" aria-selected="@(tab == _activeTab ? "true" : "false")" class="@(_activeTab == tab ? "is-active" : null)" @onclick="() => ChangeTab(tab)"><i class="bi @TabIcons[tab]" aria-hidden="true"></i>@TabNames[tab]</button>
+            <button type="button" id="@($"du-tab-{tab}")" role="tab" aria-controls="@($"du-panel-{tab}")" aria-selected="@(tab == _activeTab ? "true" : "false")" @onclick="() => ChangeTab(tab)">@TabNames[tab]</button>
         }
     </nav>
     @if (!CanImport)
     {
-        <p class="du-notice"><i class="bi bi-eye" aria-hidden="true"></i> Seu perfil permite consultar as atualizações e o histórico. O envio de arquivos está disponível para perfis com permissão de atualização.</p>
+        <p class="ui-notice">Seu perfil permite consultar as atualizações e o histórico. O envio de arquivos está disponível para perfis com permissão de atualização.</p>
     }
     @if (_message is not null)
     {
-        <div class="du-feedback" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i><span>@_message</span><button type="button" class="du-icon-button" aria-label="Fechar mensagem" @onclick="() => _message = null"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+        <div class="ui-notice" role="status"><span>@_message</span><button type="button" class="ui-button" aria-label="Fechar mensagem" @onclick="() => _message = null"><span aria-hidden="true">×</span></button></div>
     }
     @if (_attachment is { } attachment && CanImport)
     {
         <CsvAttachment @key="attachment" Kind="attachment.Kind" ReferenceDate="attachment.ReferenceDate" Today="_today"
                        OnImported="CompleteImport" OnStockImported="CompleteStock" OnCancel="CloseAttachment" />
     }
-    <section id="du-panel-0" role="tabpanel" aria-labelledby="du-tab-0" hidden="@(_activeTab != 0)">
+    <section class="grid min-w-0 gap-4" id="du-panel-0" role="tabpanel" aria-labelledby="du-tab-0" hidden="@(_activeTab != 0)">
         <ConsumptionImport Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="m => OpenMonthlyAttachment(ImportKind.Consumption, m)" OnImported="CompleteConsumption" OnViewImport="ViewImport" />
     </section>
-    <section id="du-panel-2" role="tabpanel" aria-labelledby="du-tab-2" hidden="@(_activeTab != 2)">
+    <section class="grid min-w-0 gap-4" id="du-panel-2" role="tabpanel" aria-labelledby="du-tab-2" hidden="@(_activeTab != 2)">
         <StockImport Today="_today" Imports="_imports" CanImport="CanImport" OnAttach="OpenStockAttachment" OnViewImport="ViewImport" />
     </section>
-    <section id="du-panel-3" role="tabpanel" aria-labelledby="du-tab-3" hidden="@(_activeTab != 3)">
+    <section class="grid min-w-0 gap-4" id="du-panel-3" role="tabpanel" aria-labelledby="du-tab-3" hidden="@(_activeTab != 3)">
         <ConsumptionImport Kind="ImportKind.Entries" Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="m => OpenMonthlyAttachment(ImportKind.Entries, m)" OnViewImport="ViewImport" />
     </section>
-    <section id="du-panel-4" role="tabpanel" aria-labelledby="du-tab-4" hidden="@(_activeTab != 4)">
+    <section class="grid min-w-0 gap-4" id="du-panel-4" role="tabpanel" aria-labelledby="du-tab-4" hidden="@(_activeTab != 4)">
         <ImportHistory @key="_historyVersion" Imports="_imports" SelectedId="_selectedImportId" />
     </section>
-    <section id="du-panel-1" role="tabpanel" aria-labelledby="du-tab-1" hidden="@(_activeTab != 1)">
+    <section class="grid min-w-0 gap-4" id="du-panel-1" role="tabpanel" aria-labelledby="du-tab-1" hidden="@(_activeTab != 1)">
         <ConsumptionImport Kind="ImportKind.Financial" Today="_today" FirstYear="_firstYear" Imports="_imports" CanImport="CanImport" OnAttach="m => OpenMonthlyAttachment(ImportKind.Financial, m)" OnViewImport="ViewImport" />
     </section>
-    <footer class="du-footer"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Os meses são disponibilizados automaticamente conforme o calendário. Competências já importadas podem ser atualizadas por um novo arquivo válido.</footer>
+    <footer class="text-xs text-subtle">Os meses são disponibilizados automaticamente conforme o calendário. Competências já importadas podem ser atualizadas por um novo arquivo válido.</footer>
 </div>
 
 @code {
@@ -61,7 +61,6 @@
     public static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
     private static readonly TimeZoneInfo BrasiliaZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
     private static readonly string[] TabNames = ["Consumo", "Financeiro", "Estoque atual", "Entradas", "Histórico de importações"];
-    private static readonly string[] TabIcons = ["bi-calendar3", "bi-currency-dollar", "bi-box-seam", "bi-box-arrow-in-down", "bi-clock-history"];
     private readonly List<ImportRecord> _imports = [];
     private readonly CancellationTokenSource _lifetime = new();
     private DateOnly _today;
@@ -79,7 +78,7 @@
         DateTimeOffset RegisteredAt, ConsumptionOperationStatus Status, string Detail, DateOnly? RecordedThrough = null);
     public static string KindLabel(ImportKind kind) => kind switch { ImportKind.Consumption => "Consumo", ImportKind.Financial => "Financeiro", ImportKind.Entries => "Entradas", _ => "Estoque atual" };
     public static string StatusLabel(ConsumptionOperationStatus status) => status == ConsumptionOperationStatus.Completed ? "Concluída" : "Falha";
-    public static string StatusClass(ConsumptionOperationStatus status) => status == ConsumptionOperationStatus.Completed ? "du-status du-success" : "du-status du-error";
+    public static string StatusClass(ConsumptionOperationStatus status) => status == ConsumptionOperationStatus.Completed ? "ui-badge text-healthy" : "ui-badge text-risk";
     public static string PeriodLabel(ImportRecord record) => record.Kind != ImportKind.Stock ? record.ReferenceDate.ToString("MMMM/yyyy", Br) : record.ReferenceDate.ToString("dd/MM/yyyy", Br);
 
     protected override async Task OnInitializedAsync()

@@ -1,9 +1,9 @@
 @inject IItemCatalogService Catalog
 @inject ILogger<CatalogPanel> Logger
 
-<section class="panel" aria-busy="@(_busy ? "true" : "false")">
+<section class="ui-card grid gap-3" aria-busy="@(_busy ? "true" : "false")">
     <h2>@Title</h2>
-    @if (_message != null) { <p role="status" class="notice">@_message</p> }
+    @if (_message != null) { <p role="status" class="ui-notice">@_message</p> }
     @if (_locations == null)
     {
         @if (_message == null) { <p role="status">Carregando catálogo…</p> }
@@ -12,7 +12,7 @@
     {
         <p>Consulte os materiais que têm um estoque padrão atribuído ao cadastro.</p>
         @if (_locations.Length == 0) { <p>Nenhum estoque cadastrado.</p> }
-        <ul class="results">
+        <ul class="m-0 grid list-none divide-y divide-edge p-0 [&_button]:ui-row [&_a]:ui-row [&_button]:w-full [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-2 [&_a]:p-2 [&_li:hover]:bg-layer">
         @foreach (var location in _locations)
         {
             <li><a href="@($"/Configuracoes?secao=edicao&estoque={location.Id}")">
@@ -32,13 +32,13 @@
         @if (Section != "cadastro" && _form == null)
         {
             @if (LocationFilter.HasValue) { <p>Estoque padrão · @(_locations.FirstOrDefault(l => l.Id == LocationFilter)?.Name ?? "Desconhecido") · <a href="/Configuracoes?secao=edicao">Ver todos os estoques</a></p> }
-            <form class="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <form class="ui-filters [&>label]:grow" @onsubmit="SearchAsync" @onsubmit:preventDefault>
                 <label>Buscar por código ou descrição<input type="search" @bind="_term" placeholder="Código ou nome do produto" /></label>
-                <button disabled="@_busy">Buscar</button>
+                <button class="ui-button" disabled="@_busy">Buscar</button>
             </form>
             @if (_matches.Length == 0) { <p>Nenhum item encontrado.</p> }
             @if (_matches.Length > 25) { <p>Exibindo os primeiros 25 itens. Refine a busca para localizar outro produto.</p> }
-            <ul class="results">
+            <ul class="m-0 grid list-none divide-y divide-edge p-0 [&_button]:ui-row [&_a]:ui-row [&_button]:w-full [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-2 [&_a]:p-2 [&_li:hover]:bg-layer">
                 @foreach (var match in _matches.Take(25))
                 {
                     <li><button type="button" disabled="@_busy" @onclick="() => OpenAsync(match.Id)">
@@ -50,27 +50,28 @@
         {
             @if (Section != "cadastro")
             {
-                <button class="text-action" type="button" disabled="@_busy" @onclick="BackAsync">← Voltar à busca</button>
+                <button class="ui-ghost" type="button" disabled="@_busy" @onclick="BackAsync">← Voltar à busca</button>
                 <h3>@_form.Name <small>· @_form.Code</small></h3>
             }
             <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
                 <fieldset disabled="@(_busy || !Catalog.CanEdit)">
                     @if (Section != "parametros")
                     {
-                        <div class="fields">
+                        <div class="ui-fields">
                             <label>Código do produto<input required maxlength="50" readonly="@(_form.Id != 0)" @bind="_form.Code" /></label>
                             <label>Descrição<input required maxlength="255" @bind="_form.Name" /></label>
                             <label>Tipo de cadastro<select aria-label="Tipo de cadastro" @bind="_form.ItemType">
                                 @foreach (var type in Enum.GetValues<ItemType>()) { <option value="@type">@ItemTypeLabels.GetLabel(type)</option> }
                             </select></label>
+                            <label>Estoque máximo institucional<input type="number" step="any" @bind="_form.MaximumStock" /></label>
                             <label>Estoque padrão<select aria-label="Estoque padrão" @bind="_form.DefaultLocationId"><option value="">Sem estoque específico</option>
                                 @foreach (var l in _locations.Where(l => l.Active || l.Id == _form.DefaultLocationId)) { <option value="@l.Id">@l.Name · @l.Code</option> }
                             </select></label>
                         </div>
                     }
-                    <div class="calculation">
+                    <div class="grid gap-3 border-t border-edge pt-3">
                         <h3>Unidade e cálculo da Curva ABC</h3>
-                        <div class="fields">
+                        <div class="ui-fields">
                             <label>Aplicação do preço<select aria-label="Aplicação do preço" value="@(_convert ? "package" : "direct")" @onchange="ChangeCalculation">
                                 <option value="direct">Preço por unidade de consumo</option>
                                 <option value="package">Preço da embalagem para consumo em mL</option>
@@ -86,7 +87,7 @@
                             <p>Informe o volume correspondente a uma unidade de compra. A Curva ABC divide o preço da embalagem por esse volume e multiplica pelo consumo em mL.</p>
                         }
                     </div>
-                    @if (Catalog.CanEdit) { <button class="primary" disabled="@_busy">@(_busy ? "Salvando…" : Section == "cadastro" ? "Cadastrar item" : "Salvar alterações")</button> }
+                    @if (Catalog.CanEdit) { <button class="ui-primary" disabled="@_busy">@(_busy ? "Salvando…" : Section == "cadastro" ? "Cadastrar item" : "Salvar alterações")</button> }
                 </fieldset>
             </form>
         }

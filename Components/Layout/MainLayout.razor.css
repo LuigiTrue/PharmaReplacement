@@ -1,36 +1,45 @@
 .layout-container {
     --app-sidebar-width: 75px;
     --app-mobile-nav-height: 4.25rem;
-    --app-bg: #171721;
-    --app-surface: #20202A;
-    --app-surface-muted: rgba(186,184,205,0.12);
-    --app-border: rgba(186,184,205,0.12);
-    --app-text: #F4F1F6;
-    --app-text-muted: #C9C4D6;
-    --app-link: #1BAEDB;
-    --app-footer-bg: rgba(186,184,205,0.12);
-    --app-nav-bg: #20202A;
-    --app-nav-fg: #F4F1F6;
-    --app-nav-hover-bg: #6E5FA5;
-    --app-nav-shadow: rgba(18,18,28,0.45);
-    min-height: 100vh;
+    --app-bg: #09090B;
+    --app-surface: #121215;
+    --app-surface-muted: #1B1B20;
+    --app-border: #27272A;
+    --app-text: #FAFAFA;
+    --app-text-muted: #A1A1AA;
+    --app-link: #99B8FF;
+    --stock-ok: #34D399;
+    --stock-watch: #FBBF24;
+    --stock-risk: #FB7185;
+    --chart-entry: #76A9FA;
+    --chart-use: #B8ABED;
+    --chart-balance: #D4D4D8;
+    --app-footer-bg: var(--app-bg);
+    --app-nav-bg: var(--app-surface);
+    --app-nav-fg: var(--app-text);
+    --app-nav-hover-bg: var(--app-surface-muted);
+    --app-nav-shadow: transparent;
+    font-variant-numeric: tabular-nums;
+    min-height: 100dvh;
+    font-family: Inter, "Segoe UI", system-ui, sans-serif;
     background: var(--app-bg);
     color: var(--app-text);
 }
 
 .layout-container.theme-light {
-    --app-bg: #FBF8FC;
+    --app-bg: #F8FAFC;
     --app-surface: #FFFFFF;
-    --app-surface-muted: #F5F0FA;
-    --app-border: #E5DFF0;
-    --app-text: #221A3D;
-    --app-text-muted: #5F5A78;
-    --app-link: #3320C9;
-    --app-footer-bg: rgba(251,243,236,.85);
-    --app-nav-bg: #FFFFFF;
-    --app-nav-fg: #221A3D;
-    --app-nav-hover-bg: #D9A6E8;
-    --app-nav-shadow: rgba(42,27,158,0.16);
+    --app-surface-muted: #F1F5F9;
+    --app-border: #E2E8F0;
+    --app-text: #0F172A;
+    --app-text-muted: #64748B;
+    --app-link: #244F8E;
+    --stock-ok: #047857;
+    --stock-watch: #92400E;
+    --stock-risk: #B42336;
+    --chart-entry: #3469AE;
+    --chart-use: #8374AE;
+    --chart-balance: #334155;
 }
 
 .layout-container.theme-dark {
@@ -45,14 +54,16 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    height: 100dvh;
+    min-height: 0;
 }
 
 main {
     display: flex;
     flex-direction: column;
     flex: 1;
-    min-height: 100vh;
+    height: 100dvh;
+    min-height: 0;
     overflow: hidden;
 }
 
@@ -253,6 +264,11 @@ main {
     overflow-x: hidden;
 }
 
+@media (min-width: 768px) and (max-height: 768px) {
+    .app-main-header { min-height: 3.5rem; padding-block: .45rem; }
+    .body-content { padding-block: 1.15rem; }
+}
+
 @media (min-width: 721px) and (max-width: 900px) {
     .app-main-header {
         gap: 0.75rem;
@@ -329,7 +345,6 @@ main {
     .body-content {
         margin-left: 0;
         padding: 1rem;
-        padding-bottom: calc(var(--app-mobile-nav-height) + 1rem);
     }
 
     .app-footer {
@@ -412,21 +427,6 @@ main {
     }
 }
 
-@media (max-width: 900px) and (orientation: landscape) {
-    .app-main-header {
-        margin-left: var(--app-sidebar-width);
-    }
-
-    .body-content {
-        margin-left: var(--app-sidebar-width);
-        padding-bottom: clamp(0.75rem, 2vw, 1.25rem);
-    }
-
-    .app-footer {
-        margin-left: var(--app-sidebar-width);
-        margin-bottom: 0;
-    }
-}
 
 .app-theme-button {
     display: grid;
@@ -441,13 +441,11 @@ main {
     cursor: pointer;
     transition: color .2s ease, background-color .2s ease, border-color .2s ease;
 }
+.app-theme-button, .app-notification-button { padding: 0; }
+
 .app-theme-button:hover { color: var(--app-text); border-color: var(--app-link); }
 .app-theme-button:focus-visible { outline: 2px solid var(--app-link); outline-offset: 3px; }
 
-@media (min-width: 721px) {
-    .layout-container { zoom: .8; }
-    .page, main { height: 125vh; min-height: 125vh; }
-}
 @media (max-width: 720px) {
     .app-theme-button { width: 2.25rem; height: 2.25rem; }
 }
@@ -459,3 +457,6 @@ main {
     --app-mobile-nav-height: 0px;
 }
 .app-theme-button[aria-current="page"] { color: var(--app-link); border-color: currentColor; }
+
+
+@media(min-width:721px){.layout-container:not(.settings-layout) .app-main-header-icon{display:none}}

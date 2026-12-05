@@ -75,7 +75,7 @@
     private IEnumerable<DateOnly> Months => Enumerable.Range(1 - _months, _months).Select(Data.Month.AddMonths);
     private string[] Labels => Months.Select(m => m.ToString("MMM/yy", Br)).ToArray();
     private StockAnalysisChart.ChartSeries[] FinancialSeries => [new("Subtotal com preço", Months.Select(m =>
-        Data.History.FirstOrDefault(h => h.Month == m)?.KnownValue).ToArray(), "#8b5cf6", true)];
+        Data.History.FirstOrDefault(h => h.Month == m)?.KnownValue).ToArray(), "var(--chart-entry)", true)];
     private Task ChooseFilter(ChangeEventArgs e) => Enum.TryParse<ConsumptionRowFilter>(e.Value?.ToString(), out var value)
         ? OnFilter.InvokeAsync(value) : Task.CompletedTask;
 }

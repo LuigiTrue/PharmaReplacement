@@ -1,0 +1,10 @@
+h2{margin:0;color:var(--app-text);font-size:1.15rem;font-weight:650;letter-spacing:-.035em}
+p,.legend,.group-label span{color:var(--app-text-muted);font-size:.81rem}
+.legend{display:flex;flex-wrap:wrap;gap:.35rem .9rem;margin:1.2rem 0}
+.legend span{display:inline-flex;gap:.3rem;align-items:center}
+.legend i{width:.55rem;height:.55rem;border-radius:2px}
+.group{margin:.75rem 0}.group-label{display:flex;justify-content:space-between;align-items:baseline;font-size:.85rem;margin-bottom:.25rem}
+.bar{display:flex;height:1.25rem;border-radius:4px;gap:1px;background:var(--app-surface-muted)}
+.bar button{min-width:2px;padding:0;border:0;cursor:pointer}.bar button:first-child{border-radius:4px 0 0 4px}.bar button:last-child{border-radius:0 4px 4px 0}
+.bar button:focus-visible,.bar button:hover{outline:2px solid var(--app-text);outline-offset:1px;z-index:1}
+.note{margin:.9rem 0 0}

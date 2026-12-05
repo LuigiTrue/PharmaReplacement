@@ -454,6 +454,32 @@ namespace RepyPharma.Migrations
                     b.ToTable("financial_imports", (string)null);
                 });
 
+            modelBuilder.Entity("RepyPharma.Domain.Entities.InventoryPosition", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CapturedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Month", "LocationId", "ItemId");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("LocationId");
+
+                    b.ToTable("inventory_positions", (string)null);
+                });
+
             modelBuilder.Entity("RepyPharma.Domain.Entities.Item", b =>
                 {
                     b.Property<int>("Id")
@@ -504,6 +530,9 @@ namespace RepyPharma.Migrations
 
                     b.Property<int?>("DefaultLocationId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("MaximumStock")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal?>("MillilitersPerPackage")
                         .HasColumnType("numeric");
@@ -1124,6 +1153,23 @@ namespace RepyPharma.Migrations
                     b.Navigation("Quotation");
 
                     b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("RepyPharma.Domain.Entities.InventoryPosition", b =>
+                {
+                    b.HasOne("RepyPharma.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RepyPharma.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Item");
                 });
 
             modelBuilder.Entity("RepyPharma.Domain.Entities.ItemCatalogSettings", b =>

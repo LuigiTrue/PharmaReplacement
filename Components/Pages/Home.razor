@@ -1,26 +1,157 @@
 @page "/Home"
 @attribute [Authorize]
+@using System.Globalization
+@using RepyPharma.Components.Pages.Executive
+@using RepyPharma.Components.Pages.StockAnalysis
+@using RepyPharma.Models.Analytics
+@using static RepyPharma.Components.Pages.StockAnalysis.StockAnalysis
+@using RepyPharma.Infrastructure.Identity
+@inject IAuthService Auth
+@inject IExecutiveInventory Dashboard
+@inject ILogger<Home> Logger
+@implements IDisposable
 
-<PageTitle>Início</PageTitle>
-
-<div class="home-container">
-    <FluentCard Class="hero-card">
-        <h1>Bem-vindo ao RepyPharma</h1>
-        <p>Registro de itens, lotes, locais de armazenamento e notas fiscais.</p>
-        <p>Mantenha os dados de estoque atualizados para apoiar a análise de consumo e o planejamento de compras.</p>
-    </FluentCard>
-
-    <div class="cards-grid">
-        <FluentCard Class="info-card">
-            <h3>Itens em estoque</h3>
-            <p>Consulte os itens ativos e importe o espelho de estoque para atualizar lotes, locais e quantidades.</p>
-            <a href="/Estoque/Itens">Consultar estoque</a>
-        </FluentCard>
-
-        <FluentCard Class="info-card">
-            <h3>Notas fiscais</h3>
-            <p>Cadastre DANFEs e mantenha as informações de fornecedores e cotações associadas.</p>
-            <a href="/FollowingDanfe/Following">Cadastrar nota fiscal</a>
-        </FluentCard>
-    </div>
+<PageTitle>Painel de estoque | RepyPharm</PageTitle>
+@if (!CanReadStock)
+{
+    <section><h1>Início</h1><a href="/Configuracoes">Configurações do usuário</a></section>
+}
+else
+{
+<div class="executive">
+    <header class="intro"><div><h1>Painel de estoque</h1><p>Posição financeira, movimentações e disponibilidade de materiais.</p></div>
+        <div class="actions"><a href="/FollowingDanfe/Following">Notas fiscais</a><a class="strong-link" href="/Estoque/Itens">Consultar estoque <span aria-hidden="true">↗</span></a></div>
+    </header>
+    @if (_options != null)
+    {
+        <div class="filters" aria-label="Filtros do painel">
+            <label>Período<select aria-label="Período" @bind="_months" @bind:after="Refresh">
+                <option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option></select></label>
+            <label>Até<select aria-label="Competência final" @bind="_endKey" @bind:after="Refresh">
+                @foreach (var end in _options.EndMonths) { <option value="@Key(end)">@end.ToString("MMM yyyy",Br)</option> }
+            </select></label>
+            <label>Unidade<select aria-label="Unidade" @bind="_location" @bind:after="Refresh"><option value="">Todas as unidades</option>
+                @foreach (var l in _options.Locations) { <option value="@l.Id">@l.Name</option> }</select></label>
+            <label>Categoria<select aria-label="Categoria" @bind="_category" @bind:after="Refresh"><option value="">Todas as categorias</option>
+                @foreach (var c in _options.Categories.OrderBy(ItemTypeLabels.GetLabel)) { <option value="@c">@ItemTypeLabels.GetLabel(c)</option> }</select></label>
+            @if (!_busy && _data?.Updated is DateTimeOffset updated)
+            { <small class="stamp">Atualizado em @TimeZoneInfo.ConvertTime(updated,ExecutiveInventory.Brasilia).ToString("dd/MM/yy · HH:mm",Br)</small> }
+        </div>
+    }
+    @if (_busy) { <div class="load" role="status">Consultando as posições e os movimentos…</div> }
+    else if (_error) { <div class="load" role="alert">Não foi possível carregar o painel. <button @onclick="Initialize">Tentar novamente</button></div> }
+    else if (_data is { } data)
+    {
+        var last = data.Months[^1];
+        var position = last.Capture is DateTime instant ? $"Posição de {TimeZoneInfo.ConvertTimeFromUtc(instant,ExecutiveInventory.Brasilia):dd/MM/yyyy}" : "Sem espelho na competência";
+        var values = data.Months;
+        <section class="metrics" aria-label="Indicadores da competência final">
+            <ExecutiveMetric Label="Valor em estoque" Glyph="R$" Display="@Money(last.Stock)" Values="@values.Select(m=>m.Stock).ToArray()"
+                Comparable="@(values.TakeLast(2).All(m=>m.Unpriced==0))" Note="@(last.Unpriced > 0 ? $"{position} · subtotal com {last.Unpriced} produtos sem preço" : position)" />
+            <ExecutiveMetric Label="Giro de estoque" Glyph="↻" Display="@(last.Turnover is decimal turn ? Number(turn)+"×" : "—")" Values="@values.Select(m=>m.Turnover).ToArray()"
+                Note="@(data.Local ? "Consumo disponível no consolidado." : last.Turnover == null ? "Requer consumo precificado e dois fechamentos mensais." : "Consumo do mês / valor médio em estoque.")" />
+            <ExecutiveMetric Label="Itens em ruptura" Glyph="!" Display="@Number(last.Shortages)" Values="@values.Select(m=>(decimal?)m.Shortages).ToArray()"
+                Note="@($"Saldo observado ≤ 0 · {data.Lines.Length} produtos no recorte")" />
+            <ExecutiveMetric Label="Acuracidade" Glyph="◎" Display="@(last.Accuracy is decimal a ? a.ToString("N1",Br)+"%" : "—")" Values="@values.Select(m=>m.Accuracy).ToArray()"
+                Note="@(data.Local ? "Conferências disponíveis no consolidado." : last.Counted==0 ? "Sem contagem física confirmada no mês." : $"{last.Counted} produtos conferidos em Compras.")" />
+        </section>
+        <div class="bento">
+            <section class="surface movement"><div class="section-title"><div><h2>Movimentação financeira</h2>
+                <p>@values[0].Month.ToString("MMM yyyy", Br) — @last.Month.ToString("MMM yyyy", Br) · valores em reais</p></div></div>
+                <StockAnalysisChart Title="Entradas, consumo confirmado e saldo observado" XLabel="Competência" YLabel="R$" Financial="true" CompactAxis="true"
+                    Labels="@values.Select(m=>m.Month.ToString("MMM/yy", Br)).ToArray()" Series="@Series(values, data.Local)" />
+                <small>@(data.Local ? "O espelho identifica a unidade. As entradas e o consumo são consolidados por instituição." : "Entradas com nota fiscal · saídas pelo consumo confirmado · saldo pela última posição observada no mês.")</small>
+                @if (values.Any(v => v.Partial || v.Unpriced > 0)) { <small class="partial">Cobertura parcial de consumo ou de preços no período.</small> }
+            </section>
+            <section class="surface curve"><h2>Curva ABC de consumo</h2><p>Participação acumulada por produto</p>
+                @if (data.Abc is { Total: > 0 } abc)
+                {
+                    <AbcCurveChart Products="@abc.Products" Compact="true" />
+                    <div class="abc-summary">@foreach(var band in abc.Classes) { <div><small>Classe @band.Class</small><strong>@band.Share.GetValueOrDefault().ToString("N1",Br)%</strong></div> }</div>
+                    @if (abc.Partial) { <small>Classificação parcial</small> }
+                }
+                else { <p class="empty">@(data.Local ? "Selecione todas as unidades para consultar o consumo institucional." : "Sem consumo precificado no recorte.")</p> }
+                <a class="more" href="/StockAnalysis/CurvaABC">Abrir análise ABC →</a>
+            </section>
+            <section class="surface distribution"><div><h2>Distribuição por categoria</h2><p>Participação no valor de estoque estimado · @last.Month.ToString("MMM/yyyy",Br)</p></div>
+                @if (_bands.Count == 0) { <p class="empty">Sem valor de estoque positivo no recorte.</p> }
+                else { <div class="categories">@foreach(var band in _bands) {
+                    <div class="category"><span>@band.Name</span><strong>@band.Share.ToString("N1",Br)%</strong>
+                        <div class="track"><i style="@($"width:{band.Share.ToString("0.###",CultureInfo.InvariantCulture)}%")"></i></div>
+                        <small>@Money(band.Value)</small></div>
+                }</div> }
+            </section>
+        </div>
+        <div class="risk-panels">
+            <section class="surface"><AvailabilityChart Lines="data.Lines" Position="@position" Local="data.Local" OnInspect="InspectAvailability" /></section>
+            <section class="surface"><ExpiryValueChart @key="data" Category="_category" Local="data.Local" /></section>
+        </div>
+        <InventoryGrid @ref="_grid" Local="data.Local" @key="data" Lines="@data.Lines" Caption="@($"{position}. Limites institucionais por unidade de medida do produto.")" />
+        <details class="method"><summary>Fontes e critérios dos indicadores</summary>
+            <p>O saldo soma os lotes do espelho na última posição registrada do mês. A estimativa usa o preço válido mais recente até a competência. No mesmo mês, o financeiro tem prioridade sobre a média ponderada das entradas com nota. A conversão em mL segue o cadastro do item. Produtos sem preço aparecem na grade.</p>
+            <p>O giro mensal exige consumo confirmado e precificado e posições observadas no último dia de dois meses consecutivos. A acuracidade mede a proporção de itens cuja quantidade utilizável contada coincide com a posição registrada na conferência em Compras. Cada produto entra uma vez por mês, pela última conferência.</p>
+            <p>A grade usa o mínimo operacional de Compras e o máximo definido em Configurações. Os limites se aplicam ao consolidado. Cada barra mostra o saldo em relação ao máximo ou, quando só há mínimo, em relação ao mínimo. As variações comparam a competência final à anterior quando há base positiva.</p>
+        </details>
+    }
 </div>
+}
+
+@code {
+    private InventoryGrid? _grid;
+    private Task InspectAvailability((string Group, string Status) selection) =>
+        _grid?.InspectAsync(selection.Group, selection.Status) ?? Task.CompletedTask;
+    private bool CanReadStock => AuthRoles.All.Any(Auth.IsInRole);
+    private InventoryOptions? _options;
+    private InventoryPanel? _data;
+    private readonly List<(string Name, decimal Value, decimal Share)> _bands = [];
+    private CancellationTokenSource? _request;
+    private bool _busy = true, _error;
+    private int _months = 6;
+    private int? _location;
+    private string _endKey = "";
+    private ItemType? _category;
+    private static string Key(DateOnly d) => d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+    protected override Task OnInitializedAsync() => CanReadStock ? Initialize() : Task.CompletedTask;
+    private Task Initialize() => Load(true);
+    private Task Refresh() => Load(false);
+    private async Task Load(bool initialize)
+    {
+        _request?.Cancel();
+        using var request = new CancellationTokenSource();
+        _request = request;
+        _busy = true; _error = false;
+        try
+        {
+            if (initialize)
+            {
+                _options = await Dashboard.OptionsAsync(request.Token);
+                _endKey = Key(_options.Latest);
+            }
+            var end = DateOnly.ParseExact(_endKey,"yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var next = await Dashboard.ReadAsync(end,_months,_location,_category,request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            _data = next;
+            _bands.Clear();
+            var groups = next.Lines.GroupBy(l=>l.Category).Select(g=>(Name: ItemTypeLabels.GetLabel(g.Key), Value:g.Sum(l=>l.Value ?? 0)))
+                .Where(g=>g.Value>0).OrderByDescending(g=>g.Value).ThenBy(g=>g.Name).ToList();
+            var total = groups.Sum(g=>g.Value);
+            if (groups.Count>5) groups = [..groups.Take(4), ("Demais categorias",groups.Skip(4).Sum(g=>g.Value))];
+            _bands.AddRange(groups.Select(g=>(g.Name,g.Value,g.Value/total*100)));
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) { if (!request.IsCancellationRequested) { Logger.LogError(ex,"Falha ao consultar o painel executivo"); _error=true; } }
+        finally { if (_request==request) { _busy=false; _request=null; } }
+    }
+    private static List<StockAnalysisChart.ChartSeries> Series(InventoryMonth[] months, bool local)
+    {
+        List<StockAnalysisChart.ChartSeries> result = [];
+        if (!local)
+        {
+            result.Add(new("Entradas",months.Select(m=>m.Receipts).ToArray(),"var(--chart-entry)"));
+            result.Add(new("Consumo",months.Select(m=>m.Consumption).ToArray(),"var(--chart-use)"));
+        }
+        result.Add(new("Saldo",months.Select(m=>m.Stock).ToArray(),"var(--chart-balance)",true));
+        return result;
+    }
+    public void Dispose() => _request?.Cancel();
+}

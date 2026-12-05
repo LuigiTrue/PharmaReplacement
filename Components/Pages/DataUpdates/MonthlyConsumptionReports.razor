@@ -9,25 +9,25 @@
                  Description="@Description" Notice="@Notice" ActionHint="Confira o arquivo e a competência antes de processar.">
     <Files>
         <div data-report="@(Kind switch { ImportKind.Entries => "entries", ImportKind.Financial => "prices", _ => "daily" })">
-            <h3>@ReportTitle <span class="du-status du-neutral">Obrigatório</span></h3>
-            <label class="du-upload-zone">
-                <InputFile @key="_inputVersion" OnChange="SelectFile" accept=".csv,text/csv" class="du-file-input" disabled="@Busy" aria-label="@ReportTitle" aria-required="true" />
-                <span class="du-upload-icon"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i></span>
+            <h3>@ReportTitle <span class="ui-badge text-xs text-subtle">Obrigatório</span></h3>
+            <label class="ui-upload">
+                <InputFile @key="_inputVersion" OnChange="SelectFile" accept=".csv,text/csv" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" disabled="@Busy" aria-label="@ReportTitle" aria-required="true" />
+
                 <strong>@(_file is null ? $"Clique para selecionar {ReportTitle.ToLower(Br)}" : "Clique para escolher outro arquivo")</strong>
                 <span>CSV · @(Kind switch { ImportKind.Entries => "R_RESUMO_ENTRADA", ImportKind.Financial => "R_SAI_SETOR_ESP_CONSO", _ => "R_CONS_DIARIO" }) · um arquivo · até 10 MB</span>
             </label>
             @if (_file is { } file)
             {
-                <div class="du-selected-file"><i class="bi bi-filetype-csv" aria-hidden="true"></i><div><strong>@file.Name</strong><small>Arquivo selecionado</small></div><button type="button" class="du-text-button" disabled="@Busy" @onclick="RemoveFile">Remover</button></div>
+                <div class="ui-row"><div><strong>@file.Name</strong><small>Arquivo selecionado</small></div><button type="button" class="ui-ghost" disabled="@Busy" @onclick="RemoveFile">Remover</button></div>
             }
         </div>
     </Files>
-    <Actions><button type="button" class="du-primary-button" data-process-reports disabled="@(Busy || _file is null)" @onclick="ProcessReportsAsync">Processar relatório</button></Actions>
+    <Actions><button type="button" class="ui-primary" data-process-reports disabled="@(Busy || _file is null)" @onclick="ProcessReportsAsync">Processar relatório</button></Actions>
     <Results>
-        @if (_error is not null) { <p role="alert" class="report-error" tabindex="-1" data-import-result>@_error</p> }
+        @if (_error is not null) { <p role="alert" class="text-risk" tabindex="-1" data-import-result>@_error</p> }
         @if (_preview is { } preview)
         {
-            <section class="reports-preview" aria-label="Prévia da importação" tabindex="-1" data-import-result>
+            <section class="ui-card grid gap-3" aria-label="Prévia da importação" tabindex="-1" data-import-result>
                 <h4>Validação · @preview.ReferenceMonth.ToString("MMMM/yyyy", Br)</h4>
                 <p>@preview.SourceFileName · @preview.Products.Count @(preview.Products.Count == 1 ? "produto" : "produtos")</p>
                 @if (preview.EntryCount is int count) { <p>@count movimentações de entrada.</p> }
@@ -35,22 +35,22 @@
                 <details open><summary>Avisos e erros de validação</summary>
                     @if (preview.Issues.Count == 0) { <p>Nenhuma inconsistência identificada.</p> }
                     <ul>@foreach (var issue in preview.Issues)
-                    { <li class="@(issue.Severity >= AnalysisSeverity.Error ? "report-error" : null)">@(issue.ItemCode is null ? "" : $"Produto {issue.ItemCode}: ")@issue.Message</li> }</ul>
+                    { <li class="@(issue.Severity >= AnalysisSeverity.Error ? "text-risk" : null)">@(issue.ItemCode is null ? "" : $"Produto {issue.ItemCode}: ")@issue.Message</li> }</ul>
                 </details>
                 <details><summary>Consultar produtos</summary>
-                    <div class="reports-table"><table><thead><tr><th>Código</th><th>Produto</th>
-                        @if (Financial) { <th>Valor unitário mensal</th> } else { <th>@(Entries ? "Quantidade recebida" : "Consumo mensal")</th>@if (!Entries) { <th>Média diária calculada</th> }<th>Cadastro</th> }
+                    <div class="ui-table-scroll"><table><thead><tr><th>Código</th><th>Produto</th>
+                        @if (Financial) { <th class="text-right">Valor unitário mensal</th> } else { <th class="text-right">@(Entries ? "Quantidade recebida" : "Consumo mensal")</th>@if (!Entries) { <th class="text-right">Média diária calculada</th> }<th>Cadastro</th> }
                     </tr></thead><tbody>
                     @foreach (var product in preview.Products)
                     {
                         <tr><td>@product.ProductCode</td><td>@product.Description</td>
-                            @if (Financial) { <td>@(product.UnitPurchasePrice?.ToString("0.######", Br) ?? "Indisponível")</td> }
-                            else { <td>@product.TotalQuantity?.ToString(Br)</td>@if (!Entries) { <td>@product.AverageDailyConsumption?.ToString("N3", Br)</td> }<td>@(product.WillCreateItem ? "Será cadastrado" : "Existente")</td> }
+                            @if (Financial) { <td class="text-right">@(product.UnitPurchasePrice?.ToString("0.######", Br) ?? "Indisponível")</td> }
+                            else { <td class="text-right">@product.TotalQuantity?.ToString(Br)</td>@if (!Entries) { <td class="text-right">@product.AverageDailyConsumption?.ToString("N3", Br)</td> }<td>@(product.WillCreateItem ? "Será cadastrado" : "Existente")</td> }
                         </tr>
                     }
                     </tbody></table></div>
                 </details>
-                <button type="button" class="du-primary-button du-full-width" data-confirm-monthly disabled="@(Busy || !preview.CanConfirm)" @onclick="ConfirmAsync">Confirmar importação</button>
+                <button type="button" class="ui-primary w-full!" data-confirm-monthly disabled="@(Busy || !preview.CanConfirm)" @onclick="ConfirmAsync">Confirmar importação</button>
                 @if (preview.CanConfirm) { <small>Prévia válida até @preview.ExpiresAt.ToOffset(TimeSpan.FromHours(-3)).ToString("HH:mm", Br). Substituir o arquivo exige novo processamento.</small> }
             </section>
         }

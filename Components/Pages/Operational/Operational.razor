@@ -3,15 +3,16 @@
 
 <PageTitle>Operacional | RepyPharma</PageTitle>
 
-<StockModuleLayout Title="Operacional" Icon="bi-clipboard-check">
-    <div class="sa-tabs" role="tablist" aria-label="Operacional">
+<div class="ui-page">
+    <header><h1>Operacional</h1></header>
+    <div class="ui-tabs" role="tablist" aria-label="Operacional">
         @for (var index = 0; index < Tabs.Length; index++)
         {
             var tab = index;
             var active = tab == _selected;
             <button type="button" role="tab" id="op-tab-@tab" aria-controls="op-panel-@tab"
                     aria-selected="@(active ? "true" : "false")" tabindex="@(active ? 0 : -1)"
-                    class="sa-tab @(active ? "is-active" : null)" @ref="_buttons[tab]"
+                    @ref="_buttons[tab]"
                     @onclick="() => _selected = tab" @onkeydown="e => NavigateAsync(e, tab)">
                 @Tabs[tab]
             </button>
@@ -19,13 +20,13 @@
     </div>
     @for (var tab = 0; tab < Tabs.Length; tab++)
     {
-        <section class="sa-card" role="tabpanel" id="op-panel-@tab" aria-labelledby="op-tab-@tab"
+        <section class="ui-card" role="tabpanel" id="op-panel-@tab" aria-labelledby="op-tab-@tab"
                  hidden="@(tab != _selected)" tabindex="0">
             <h2>@Tabs[tab]</h2>
             <p>Funcionalidade em preparação.</p>
         </section>
     }
-</StockModuleLayout>
+</div>
 
 @code {
     private static readonly string[] Tabs =

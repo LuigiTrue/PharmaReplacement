@@ -3,10 +3,10 @@
 @inject IPurchaseRequestService Service
 @inject ILogger<PurchaseLineAnalysis> Logger
 
-<section class="line-analysis" tabindex="-1" @ref="_panel" aria-label="@($"Análise de {Line.Name}")">
+<section class="ui-card grid gap-4" tabindex="-1" @ref="_panel" aria-label="@($"Análise de {Line.Name}")">
     @if (_error != null)
     {
-        <p role="alert" class="work-alert">@_error <button type="button" class="work-secondary" @onclick="LoadAsync">Tentar novamente</button></p>
+        <p role="alert" class="text-risk">@_error <button type="button" class="ui-button" @onclick="LoadAsync">Tentar novamente</button></p>
     }
     else if (_calculation is not { } c)
     {
@@ -14,10 +14,10 @@
     }
     else
     {
-        <div class="analysis-reveal"><div class="analysis-body">
+        <div class="min-w-0"><div class="grid gap-4">
         <PurchaseAnnualConsumption Line="Line" Calculation="c" />
-        <div class="calculation">
-            <section class="formula"><h3>Como a sugestão foi calculada</h3>
+        <div class="grid gap-4 lg:grid-cols-2">
+            <section class="ui-card [&_dt]:mt-2 [&_dt]:text-sm [&_dd]:text-sm [&_dd]:text-subtle"><h3>Como a sugestão foi calculada</h3>
                 <dl>
                     <dt>Demanda projetada</dt><dd>@N(c.Forecast.Rate) und/dia × @c.Policy.Horizon dias = <b>@Q(c.Demand)</b></dd>
                     <dt>Estoque-alvo</dt><dd>@Q(c.Demand) + a maior proteção entre reserva (@Q(c.Reserve)) e mínimo (@Q(c.Evidence.Minimum)) = <b>@Q(c.Target)</b></dd>
@@ -27,9 +27,9 @@
                     <dt>Compra sugerida</dt><dd><b>@Q(c.Suggested)</b>
                         @if (c.Evidence.Pack.HasValue) { <span> · @N(c.Packs) embalagem(ns) de @Q(c.Evidence.Pack)</span> }</dd>
                 </dl>
-                <p class="forecast-note">Média baseada em @c.Forecast.SampleDays dias de consumo. @c.Forecast.Reason</p>
+                <p class="text-xs text-subtle">Média baseada em @c.Forecast.SampleDays dias de consumo. @c.Forecast.Reason</p>
             </section>
-            <div class="item-metrics">
+            <div class="grid gap-2 [&>section]:ui-card">
                 <section><h3>Unidade de medida</h3><strong>@(string.IsNullOrWhiteSpace(Line.Unit) ? "Indisponível" : Line.Unit)</strong></section>
                 <section><h3>Valor total do saldo disponível</h3>
                     <strong>@((c.Stock * c.Price)?.ToString("C2", Br) ?? "Indisponível")</strong>

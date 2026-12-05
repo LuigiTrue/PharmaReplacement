@@ -1,71 +1,22 @@
-@inject ThemeState ThemeState
-
-<div class="sidebar-nav-outlaw @SidebarClass">
+<nav class="sidebar-nav-outlaw" aria-label="Navegação principal">
+    <a class="mark" href="/Home" aria-label="RepyPharm · início"><span aria-hidden="true">✚</span></a>
     <ul>
-        <li class="sidebar-logo rounded-md @NavItemHoverClass">
-            <a class="logo @NavLinkClass" aria-disabled="true" tabindex="-1">
-                <span class="icon"><i class="bi bi-hospital-fill"></i></span>
-                <span class="text">RepyPharm</span>
-            </a>
-        </li>
-        <li class="rounded-md @NavItemHoverClass">
-            <a href="/Home" class="@NavLinkClass">
-                <span class="icon"><i class="bi bi-house-fill"></i></span>
-                <span class="text">Início</span>
-            </a>
-        </li>
-        @*<li class="rounded-md @NavItemHoverClass">
-            <a href="/Estoque/Itens" class="@NavLinkClass">
-                <span class="icon"><i class="bi bi-capsule"></i></span>
-                <span class="text">Itens em estoque</span>
-            </a>
-        </li>*@
-        <li class="rounded-md @NavItemHoverClass">
-            <a href="/StockAnalysis" class="@NavLinkClass" aria-label="Análise de Estoque" title="Análise de Estoque">
-                <span class="icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
-                <span class="text">Análise de Estoque</span>
-            </a>
-        </li>
-        <li class="rounded-md @NavItemHoverClass">
-            <a href="/Operacional" class="@NavLinkClass" aria-label="Operacional" title="Operacional">
-                <span class="icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
-                <span class="text">Operacional</span>
-            </a>
-        </li>
-        <li class="rounded-md @NavItemHoverClass">
-            <a href="/PedidoCompras" class="@NavLinkClass" aria-label="Pedido de Compras" title="Pedido de Compras">
-                <span class="icon"><i class="bi bi-cart-check" aria-hidden="true"></i></span>
-                <span class="text">Pedido de Compras</span>
-            </a>
-        </li>
-        <li class="rounded-md @NavItemHoverClass">
-            <a href="/DataUpdates" class="@NavLinkClass" aria-label="Atualização de Dados" title="Atualização de Dados">
-                <span class="icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
-                <span class="text">Atualização de Dados</span>
-            </a>
-        </li>
-        <li class="rounded-md @NavItemHoverClass">
-            <a href="/FollowingDanfe/Following" class="@NavLinkClass" aria-label="Notas Fiscais" title="Notas Fiscais">
-                <span class="icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
-                <span class="text">Notas Fiscais</span>
-            </a>
-        </li>
-        
-
+        @foreach (var link in Links)
+        {
+            <li><NavLink href="@link.Path" Match="NavLinkMatch.Prefix" aria-label="@link.Name" title="@link.Name">
+                <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="@($"img/interface.svg#{link.Symbol}")" /></svg></span>
+                <span class="nav-text">@link.Name</span></NavLink></li>
+        }
     </ul>
-</div>
-
+</nav>
 @code {
-    private string SidebarClass => ThemeState.IsDarkMode
-        ? "sidebar-dark"
-        : "sidebar-light";
-
-    private string NavLinkClass => ThemeState.IsDarkMode
-        ? "text-slate-100"
-        : "text-slate-800";
-
-    private string NavItemHoverClass => ThemeState.IsDarkMode
-        ? "hover:bg-blue-950"
-        : "hover:bg-blue-50";
-
+    private static readonly (string Path, string Name, string Symbol)[] Links =
+    [
+        ("/Home","Início","home"),
+        ("/StockAnalysis","Análise de Estoque","datatrending"),
+        ("/Operacional","Operacional","clipboardtasklistltr"),
+        ("/PedidoCompras","Pedido de Compras","cart"),
+        ("/DataUpdates","Atualização de Dados","arrowupload"),
+        ("/FollowingDanfe/Following","Notas Fiscais","receipt")
+    ];
 }

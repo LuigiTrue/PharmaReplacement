@@ -1,0 +1,89 @@
+@inject IStockExpiryRiskService Risk
+@inject ILogger<ExpiryValueChart> Logger
+@implements IDisposable
+
+<div class="expiry">
+    <h2>Valor em risco por vencimento</h2>
+    <p>Excedente projetado por lote nos próximos 90 dias · estoque atual</p>
+    @if (Local)
+    {
+        <p class="note">Selecione todas as unidades para consultar a projeção com o consumo institucional.</p>
+    }
+    else if (_error)
+    {
+        <p role="alert">Não foi possível consultar os vencimentos. <button @onclick="Load">Tentar novamente</button></p>
+    }
+    else if (_result == null) { <p role="status">Consultando lotes e preços…</p> }
+    else if (_result.Updated == null) { <p class="note">Sem saldo importado para projetar os vencimentos.</p> }
+    else
+    {
+        <small>Projeção de @_result.AsOf.ToString("dd/MM/yyyy") · saldo atualizado em @TimeZoneInfo.ConvertTimeFromUtc(_result.Updated.Value, ExecutiveInventory.Brasilia).ToString("dd/MM/yyyy")</small>
+        <div class="columns" aria-label="Valor estimado por faixa de vencimento">
+        @foreach (var band in _bands)
+        {
+            var height = _peak > 0 && band.Value.HasValue ? 100 * band.Value.Value / _peak : 0;
+            <button type="button" class="column" disabled="@(band.Lots.Length == 0)" aria-label="@($"{band.Label} dias, {band.Lots.Length} lotes, {(band.Value.HasValue ? Money(band.Value) : "sem preço")}")"
+                aria-pressed="@(_selected == band ? "true" : "false")" @onclick="() => Inspect(band)">
+                <strong>@(band.Value.HasValue ? Money(band.Value) : "Sem preço")</strong>
+                <span class="plot"><i style="@($"height:{height.ToString("0.####",CultureInfo.InvariantCulture)}%")"></i></span>
+                <b>@band.Label dias</b><span>@LotCount(band.Lots.Length)</span>
+            </button>
+        }
+        </div>
+        @if (_result.Lots.Count == 0) { <p class="note">Nenhum lote com excedente projetado neste horizonte.</p> }
+        @if (_unpriced > 0) { <p class="note">Valor parcial · @LotCount(_unpriced) sem preço na contagem.</p> }
+        @if (_noHistory > 0) { <p class="note">Sem histórico de consumo em @LotCount(_noHistory). A projeção inclui o saldo integral nesse caso.</p> }
+        @if (_selected is { } selected)
+        {
+            <div class="detail"><header><strong>Vencimento em @selected.Label dias</strong><button @onclick="() => _selected = null">Fechar</button></header>
+            <div class="scroll" tabindex="0" aria-label="Lotes no período selecionado"><table>
+                <thead><tr><th>Produto / lote</th><th>Validade</th><th>Qtd. em risco</th><th>Valor em risco</th></tr></thead>
+                <tbody>@foreach (var entry in selected.Lots.Skip(_page * Size).Take(Size))
+                {
+                    var lot = entry.Lot;
+                    <tr><th scope="row">@lot.Name<small>@lot.Code · @lot.BatchNumber</small></th><td>@lot.Expiry.ToString("dd/MM/yy")</td>
+                    <td>@Number(lot.QuantityAtRisk) @lot.Unit
+                    @if (lot.RecordedDays == 0) { <small>Sem histórico</small> }
+                    else if (lot.NetConsumption == 0) { <small>Consumo líquido zero</small> }</td>
+                    <td>@(entry.Value.HasValue ? Money(entry.Value) : "Sem preço")</td></tr>
+                }</tbody>
+            </table></div>
+            @if (selected.Lots.Length > Size)
+            { <footer><button disabled="@(_page == 0)" @onclick="() => _page--">Anterior</button><span>Página @(_page + 1) de @((selected.Lots.Length + Size - 1) / Size)</span><button disabled="@((_page + 1) * Size >= selected.Lots.Length)" @onclick="() => _page++">Próxima</button></footer> }
+            </div>
+        }
+        <details><summary>Como a projeção é calculada</summary>
+            <p>O consumo médio por dia registrado nos últimos 12 meses é distribuído primeiro aos lotes que vencem antes. O saldo que sobra até a validade é multiplicado pelo preço unitário disponível mais recente, com a conversão em mL do cadastro.</p>
+        </details>
+    }
+</div>
+@code {
+    [Parameter] public bool Local { get; set; }
+    [Parameter] public ItemType? Category { get; set; }
+    private readonly CancellationTokenSource _life = new();
+    private ExpiryHorizon? _result;
+    private ExpiryBand[] _bands = [];
+    private ExpiryBand? _selected;
+    private decimal _peak;
+    private int _unpriced, _noHistory, _page;
+    private const int Size = 12;
+    private bool _error;
+    protected override Task OnInitializedAsync() => Local ? Task.CompletedTask : Load();
+    private async Task Load()
+    {
+        _error = false;
+        try
+        {
+            _result = await Risk.GetHorizonAsync(Category, _life.Token);
+            _bands = _result.Bands();
+            _peak = _bands.Max(b => b.Value ?? 0);
+            _unpriced = _bands.Sum(b => b.Unpriced);
+            _noHistory = _result.Lots.Count(l => l.Lot.RecordedDays == 0);
+        }
+        catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
+        catch (Exception e) { Logger.LogError(e, "Falha ao consultar valor por vencimento"); _error = true; }
+    }
+    private static string LotCount(int n) => n.ToString("N0", Br) + (n == 1 ? " lote" : " lotes");
+    private void Inspect(ExpiryBand band) { _selected = band; _page = 0; }
+    public void Dispose() { _life.Cancel(); _life.Dispose(); }
+}

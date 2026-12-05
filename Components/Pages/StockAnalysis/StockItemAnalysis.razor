@@ -38,14 +38,14 @@
     private IEnumerable<ConsumptionDay> Days => Data.Days.TakeLast(_dayCount);
     private string[] DailyLabels => Days.Select(d => d.Date.ToString("dd/MM", Br)).ToArray();
     private StockAnalysisChart.ChartSeries[] DailySeries => [
-        new("Consumo", Days.Select(d => d.Quantity).ToArray(), "#8b5cf6"),
-        new("Média de 7 dias", Days.Select(d => d.Average7).ToArray(), "#06b6d4", true),
-        new("Média de 30 dias", Days.Select(d => d.Average30).ToArray(), "#f59e0b", true)];
+        new("Consumo", Days.Select(d => d.Quantity).ToArray(), "var(--chart-entry)"),
+        new("Média de 7 dias", Days.Select(d => d.Average7).ToArray(), "var(--chart-use)", true),
+        new("Média de 30 dias", Days.Select(d => d.Average30).ToArray(), "var(--chart-balance)", true)];
     private IEnumerable<DateOnly> Dates => Enumerable.Range(1 - _months, _months).Select(Month.AddMonths);
     private MonthlyConsumptionDto? At(DateOnly date) => Data.Months.FirstOrDefault(m => m.Year == date.Year && m.Month == date.Month);
     private string[] MonthLabels => Dates.Select(m => m.ToString("MMM/yy", Br)).ToArray();
     private decimal? Prior(DateOnly date) => At(date)?.IsComplete == true && At(date.AddYears(-1)) is { IsComplete: true } prior ? prior.TotalQuantity : null;
     private StockAnalysisChart.ChartSeries[] MonthlySeries => [
-        new("Consumo registrado", Dates.Select(m => At(m)?.TotalQuantity).ToArray(), "#8b5cf6"),
-        new("Mesmo mês do ano anterior", Dates.Select(Prior).ToArray(), "#06b6d4", true)];
+        new("Consumo registrado", Dates.Select(m => At(m)?.TotalQuantity).ToArray(), "var(--chart-entry)"),
+        new("Mesmo mês do ano anterior", Dates.Select(Prior).ToArray(), "var(--chart-use)", true)];
 }

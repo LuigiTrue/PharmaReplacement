@@ -1,55 +1,23 @@
-@using Microsoft.FluentUI.AspNetCore.Components
-@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+@using Microsoft.AspNetCore.Components.Forms
 @inject PdfParserService Parser
 @inject PdfStorageService Storage
 @inject ThemeState ThemeState
 @inject RepyPharma.Services.Abstractions.LoadingOperationState Loading
 
-<div class="@(UseAttachmentLayout ? "stock-attachment" : $"update-input-file-shell {(ThemeState.IsDarkMode ? "is-dark" : null)}")">
-    @if (!UseAttachmentLayout)
-    {
-    <div class="update-input-heading">
-        <strong>@Title</strong>
-        <span>@Hint</span>
-    </div>
-    }
-    else
-    {
-        <h3>@Title <span class="du-status du-neutral">Obrigatório</span></h3>
-    }
-
-    <FluentInputFile Id="@UploadId" Class="@(UseAttachmentLayout ? "stock-attachment-input" : "update-input-file")" AnchorId="@SelectionAnchorId" Mode="InputFileMode.SaveToTemporaryFolder" Multiple="false" MaximumFileCount="1"
-                     MaximumFileSize="@(10*1024*1024)" Accept=".pdf" Disabled="@_importing" @bind-ProgressPercent="@ProgressPercent"
-                     OnCompleted="@OnCompletedAsync" Style="@(UseAttachmentLayout ? "height:auto;display:grid;padding:0" : "height:30vh;display:grid;padding:30px")">
-        <ChildContent>
-            @if (UseAttachmentLayout)
-            {
-                <label for="@UploadId" class="du-upload-zone">
-                    <span class="du-upload-icon"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i></span>
-                    <strong>Clique para selecionar o PDF do estoque</strong>
-                    <span>PDF · Relatório de Conferência dos Lotes · um arquivo · até 10 MB</span>
-                </label>
-            }
-            else
-            {
-            <div class="label-content">
-            <label for="@UploadId">
-                <FluentIcon Value="@(new @Icons.Regular.Size32.ArrowUpload())" />
-            </label>
-
-            <div class="update-input-copy">
-                @Description <label for="@UploadId">Selecionar arquivo</label><span style="color: red;">*</span>.
-            </div>
-            </div>
-            }
-        </ChildContent>
-    </FluentInputFile>
-
+<section class="grid gap-2">
+    <h3 class="ui-heading">@Title @if (UseAttachmentLayout) { <span class="ui-badge">Obrigatório</span> }</h3>
+    @if (!string.IsNullOrWhiteSpace(Hint)) { <p class="text-subtle">@Hint</p> }
+    <label class="ui-upload relative focus-within:ring-2 focus-within:ring-link">
+        <strong>@(UseAttachmentLayout ? "Clique para selecionar o PDF do estoque" : Description)</strong>
+        <span>PDF · Relatório de Conferência dos Lotes · um arquivo · até 10 MB</span>
+        <InputFile @key="_inputVersion" id="@UploadId" data-selection-anchor="@SelectionAnchorId" class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                   accept=".pdf" disabled="@_importing" OnChange="OnCompletedAsync" aria-label="@Title" />
+    </label>
     @if (!string.IsNullOrWhiteSpace(_statusMessage))
     {
-        <p class="@(UseAttachmentLayout ? (_statusIsError ? "du-file-error" : "du-feedback") : $"update-input-status {(_statusIsError ? "error" : "success")}")" role="@(UseAttachmentLayout ? "status" : null)">@_statusMessage</p>
+        <p class="@(_statusIsError ? "text-risk" : "text-healthy")" role="status">@_statusMessage</p>
     }
-</div>
+</section>
 
 @code {
 
@@ -61,21 +29,25 @@
     [Parameter] public string Hint { get; set; } = string.Empty;
     [Parameter] public EventCallback<string> OnImported { get; set; }
 
-    private int ProgressPercent = 0;
+    private int _inputVersion;
     private string? _statusMessage;
     private bool _statusIsError;
     private bool _importing;
     private RepyPharma.Services.Abstractions.LoadingOperationState.Operation? _stockOperation;
 
-    private async Task OnCompletedAsync(IEnumerable<FluentInputFileEventArgs> files)
+    private async Task OnCompletedAsync(InputFileChangeEventArgs args)
     {
         if (_importing) return;
-        var file = files.FirstOrDefault();
-        if (file?.LocalFile is null)
-            return;
-
         _statusMessage = null;
         _statusIsError = false;
+        if (args.FileCount != 1)
+        {
+            _statusIsError = true;
+            _statusMessage = "Selecione um único arquivo PDF.";
+            return;
+        }
+
+        var file = args.File;
         if (!string.Equals(Path.GetExtension(file.Name), ".pdf", StringComparison.OrdinalIgnoreCase))
         {
             _statusIsError = true;
@@ -91,14 +63,22 @@
         {
             await InvokeAsync(StateHasChanged);
             await Task.Yield();
-            await ImportStockMirrorAsync(file.LocalFile.FullName, file.Name);
+            var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            try
+            {
+                await using (var source = file.OpenReadStream(10 * 1024 * 1024))
+                await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+                    await source.CopyToAsync(target);
+                await ImportStockMirrorAsync(path, file.Name);
+            }
+            finally { File.Delete(path); }
         }
         catch (Exception ex)
         {
             _statusIsError = true;
             _statusMessage = ex.Message;
         }
-        finally { _importing = false; _stockOperation = null; }
+        finally { _importing = false; _stockOperation = null; _inputVersion++; }
     }
 
     private async Task ImportStockMirrorAsync(string filePath, string fileName)

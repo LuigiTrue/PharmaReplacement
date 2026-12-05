@@ -1,13 +1,12 @@
 @inherits LayoutComponentBase
 @implements IDisposable
-@using Microsoft.FluentUI.AspNetCore.Components
 @inject ThemeState ThemeState
 @inject RepyPharma.Services.Abstractions.LoadingOperationState Loading
 @inject IAuthService AuthService
 @inject IUserSettingsService UserSettingsService
 
 
-<FluentDesignTheme Mode="@ThemeMode" />
+
 
 <div class="layout-container @ThemeClass @(SettingsMode ? "settings-layout" : null)">
 
@@ -19,15 +18,13 @@
         <main>
             <header class="app-main-header">
                 <div class="app-main-header-brand">
-                    <span class="app-main-header-icon" aria-hidden="true">
-                        <i class="bi bi-hospital-fill"></i>
-                    </span>
-                    <span class="app-main-header-title">RepyPharma</span>
+                    <span class="app-main-header-icon" aria-hidden="true">✚</span>
+                    <span class="app-main-header-title">RepyPharm</span>
                 </div>
 
                 <div class="app-main-header-actions">
                     <a href="/Configuracoes" class="app-theme-button" title="Configurações" aria-label="Configurações" aria-current="@(SettingsMode ? "page" : null)">
-                        <FluentIcon Value="@(new Icons.Regular.Size20.Settings())" Color="Color.Custom" CustomColor="currentColor" aria-hidden="true" />
+                        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="img/interface.svg#settings" /></svg>
                     </a>
                     <div class="app-notification-menu">
                         <button type="button"
@@ -37,7 +34,7 @@
                                 aria-expanded="@_notificationsOpen"
                                 disabled="@(!HasNotifications)"
                                 @onclick="ToggleNotificationsAsync">
-                            <i class="bi bi-bell-fill" aria-hidden="true"></i>
+                            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="img/interface.svg#alert" /></svg>
                             @if (HasNotifications)
                             {
                                 <span class="app-notification-dot" aria-hidden="true"></span>
@@ -59,7 +56,7 @@
                     <button type="button" class="app-theme-button" @onclick="ThemeState.Toggle"
                             aria-label="@(ThemeState.IsDarkMode ? "Ativar tema claro" : "Ativar tema escuro")"
                             title="@(ThemeState.IsDarkMode ? "Ativar tema claro" : "Ativar tema escuro")">
-                        <FluentIcon Value="@(ThemeState.IsDarkMode ? (Icon)new Icons.Regular.Size20.WeatherSunny() : new Icons.Regular.Size20.WeatherMoon())" Color="Color.Custom" CustomColor="currentColor" aria-hidden="true" />
+                        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="@(ThemeState.IsDarkMode ? "img/interface.svg#sun" : "img/interface.svg#moon")" /></svg>
                     </button>
                     <UserIdentityBadge />
                 </div>
@@ -74,6 +71,7 @@
         </footer>
         </main>
     </div>
+    <NativeDialogHost />
     <LoadingOverlay />
 </div>
 
@@ -93,11 +91,13 @@
 
     private bool HasNotifications => AuthService.IsAdmin && _pendingPasswordRequests > 0;
 
-    private DesignThemeModes ThemeMode => ThemeState.IsDarkMode
-        ? DesignThemeModes.Dark
-        : DesignThemeModes.Light;
 
     private string ThemeClass => ThemeState.IsDarkMode ? "theme-dark dark" : "theme-light";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await ThemeState.InitializeAsync();
+    }
 
     protected override void OnInitialized()
     {

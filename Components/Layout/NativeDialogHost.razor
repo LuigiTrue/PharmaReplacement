@@ -1,0 +1,97 @@
+@implements IDisposable
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+@if (_reference is { } reference && _parameters != null && (_type != null || _message != null))
+{
+    <dialog @key="reference.Id" @ref="_element" aria-label="@(_message?.Title ?? _parameters.Title)"
+            data-prevent-scroll="@(_parameters.PreventScroll ? "true" : null)"
+            style="width:@_parameters.Width;height:@_parameters.Height"
+            class="ui-page not-open:hidden! m-auto max-h-[85dvh] max-w-[94vw]! overflow-y-auto rounded-[14px] border border-edge bg-surface p-5 text-ink backdrop:bg-black/50">
+        @if (_message is { } message)
+        {
+            <h2>@message.Title</h2>
+            <p>@message.MarkupMessage</p>
+            <button type="button" class="ui-primary justify-self-end" data-dialog-close
+                    @onclick="() => CloseAsync(reference, DialogResult.Ok(true))">@_parameters.PrimaryAction</button>
+        }
+        else
+        {
+            <CascadingValue Value="(Func<DialogResult, Task>)(result => CloseAsync(reference, result))" IsFixed="true">
+                <CascadingValue Value="_parameters" IsFixed="true">
+                    <DynamicComponent Type="_type!" />
+                </CascadingValue>
+            </CascadingValue>
+        }
+    </dialog>
+}
+
+@code {
+    private IDialogReference? _reference;
+    private DialogParameters? _parameters;
+    private Type? _type;
+    private MessageBoxContent? _message;
+    private ElementReference _element;
+    private bool _show;
+
+    protected override void OnInitialized()
+    {
+        DialogService.OnShowAsync += ShowAsync;
+        DialogService.OnDialogCloseRequested += CloseRequested;
+        Navigation.LocationChanged += LocationChanged;
+    }
+
+    private async Task<IDialogReference> ShowAsync(IDialogReference reference, Type? type, DialogParameters parameters, object content)
+    {
+        await InvokeAsync(() =>
+        {
+            _reference?.Dismiss(DialogResult.Cancel());
+            _reference = reference;
+            _type = type;
+            _message = content as MessageBoxContent;
+            _parameters = parameters;
+            _show = true;
+            StateHasChanged();
+        });
+        return reference;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_show)
+        {
+            _show = false;
+            await JS.InvokeVoidAsync("repyDialog.show", _element, _parameters?.PreventDismissOnOverlayClick == false);
+        }
+    }
+
+    private void CloseRequested(IDialogReference? reference, DialogResult result)
+        => _ = InvokeAsync(() => CloseAsync(reference, result));
+
+    private async Task CloseAsync(IDialogReference? reference, DialogResult result)
+    {
+        if (reference == null || reference != _reference) return;
+        if (_parameters?.ValidateDialogAsync is { } validate && !await validate()) return;
+        await JS.InvokeVoidAsync("repyDialog.close", _element);
+        _reference = null;
+        reference.Dismiss(result);
+        StateHasChanged();
+    }
+
+    private void LocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (_reference == null) return;
+        _reference.Dismiss(DialogResult.Cancel());
+        _reference = null;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= LocationChanged;
+        DialogService.OnShowAsync -= ShowAsync;
+        DialogService.OnDialogCloseRequested -= CloseRequested;
+        _reference?.Dismiss(DialogResult.Cancel());
+    }
+}

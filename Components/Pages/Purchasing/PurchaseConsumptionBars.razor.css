@@ -1,9 +1,0 @@
-.consumption-bars { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; }
-.consumption-month { --bar-color:#77b3ef; display:grid; justify-items:center; gap:3px; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.consumption-month:last-child { --bar-color:#347ed6; }
-.bar-track { display:block; position:relative; width:100%; height:24px; }
-.bar { position:absolute; left:25%; width:50%; min-height:1px; background:var(--bar-color); border-radius:2px; }
-.bar.zero { min-height:2px; }
-.bar.partial { background:repeating-linear-gradient(135deg,var(--bar-color) 0 2px,transparent 2px 4px); outline:1px solid var(--bar-color); outline-offset:-1px; }
-.bar.partial.zero { min-height:4px; }
-.bar-baseline { position:absolute; inset-inline:0; border-top:1px solid var(--app-text-muted); opacity:.5; }

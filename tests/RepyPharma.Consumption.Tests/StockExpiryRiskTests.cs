@@ -98,6 +98,39 @@ public class StockExpiryRiskTests(ConsumptionDatabase database) : IClassFixture<
         });
     }
 
+    [PostgresFact]
+    public async Task HorizonUsesInclusiveBandsAndValuesOnlyTheProjectedSurplus()
+    {
+        await database.ClearAsync();
+        await using var db = database.CreateDbContext();
+        var item = Product("ML");
+        item.CatalogSettings = new() { MillilitersPerPackage = 10 };
+        var month = new DateOnly(Today.Year, Today.Month, 1);
+        db.MonthlyItemPrices.Add(new() { ProductCode = item.Code, ReferenceMonth = month,
+            ReportMonth = month, UnitPurchasePrice = 20m });
+        foreach (var day in new[] { 0, 30, 31, 60, 61, 90, 91 })
+            Balance(db, Lot(item, $"L{day}", Today.AddDays(day)), $"S{day}", 100);
+        Daily(db, item, Today, 1m);
+        var unknown = Product("SEM-PRECO");
+        Balance(db, Lot(unknown, "S", Today.AddDays(30)), "S-X", 40);
+        await db.SaveChangesAsync();
+
+        var service = new StockExpiryRiskService(database, Clock);
+        var scope = await service.GetHorizonAsync(item.ItemType);
+        var bands = scope.Bands();
+        Assert.Equal(new[] { 3, 2, 2 }, bands.Select(b => b.Lots.Length));
+        // Two reais per mL. FEFO consumes 30 mL by day 30 and another 30 per window.
+        Assert.Equal(new decimal?[] { 340m, 340m, 340m }, bands.Select(b => b.Value));
+        Assert.Equal(1, bands[0].Unpriced);
+        var unpriced = Assert.Single(scope.Lots, l => l.UnitPrice == null);
+        Assert.Equal(0, unpriced.Lot.RecordedDays);
+        Assert.Equal(40m, unpriced.Lot.QuantityAtRisk);
+        Assert.Null(new RepyPharma.Models.Analytics.ExpiryBand("0–30", [unpriced]).Value);
+        Assert.NotNull(scope.Updated);
+        var other = Enum.GetValues<ItemType>().First(t => t != item.ItemType);
+        Assert.Empty((await service.GetHorizonAsync(other)).Lots);
+    }
+
     private static Item Product(string code) => new() { Code = code, Name = code, Unit = "UN", CreatedAt = Clock.GetUtcNow().UtcDateTime };
     private static Batch Lot(Item item, string number, DateOnly date) => new() { Item = item, BatchNumber = number,
         Validity = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), CreatedAt = Clock.GetUtcNow().UtcDateTime };

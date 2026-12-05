@@ -181,6 +181,7 @@ public class PdfStorageService(
 
         context.Batches.RemoveRange(orphanBatches);
         await context.SaveChangesAsync();
+        await RepyPharma.Services.Import.InventoryPositionCapture.RecordAsync(context, now);
         await transaction.CommitAsync();
 
         _stockDataState.NotifyChanged();

@@ -5,18 +5,18 @@
 @implements IAsyncDisposable
 
 <NavigationLock ConfirmExternalNavigation="@Loading.IsProcessing" OnBeforeInternalNavigation="BlockNavigation" />
-<dialog @ref="_dialog" class="global-loading-dialog" aria-modal="true" aria-labelledby="global-loading-title" aria-describedby="global-loading-help" tabindex="-1">
-    <div class="global-loading-panel">
-        <div class="global-loading-spinner" role="progressbar" aria-label="Processamento em andamento"></div>
-        <h2 id="global-loading-title" aria-live="polite" aria-atomic="true">@Loading.Message</h2>
+<dialog @ref="_dialog" class="global-loading-dialog fixed inset-0 m-auto h-fit w-[min(34rem,92vw)] rounded-[14px] border border-edge bg-surface p-0 font-executive text-ink tabular-nums backdrop:bg-black/60" aria-modal="true" aria-labelledby="global-loading-title" aria-describedby="global-loading-help" tabindex="-1">
+    <div class="grid justify-items-center gap-4 p-7 text-center">
+        <div class="size-10 animate-spin rounded-full border-4 border-edge border-t-link motion-reduce:animate-none" role="progressbar" aria-label="Processamento em andamento"></div>
+        <h2 class="ui-heading" id="global-loading-title" aria-live="polite" aria-atomic="true">@Loading.Message</h2>
         @if (Loading.Progress is { } progress)
         {
-            <div class="global-loading-progress">
+            <div class="grid w-full gap-2 text-sm text-subtle [&>progress]:w-full [&>progress]:accent-link">
                 <progress value="@progress.Processed" max="@progress.Total" aria-label="Produtos processados do PDF"></progress>
                 <span aria-live="polite">@progress.Processed de @progress.Total produtos processados</span>
             </div>
         }
-        <p id="global-loading-help">Aguarde a conclusão do processamento. Não feche ou atualize esta página.</p>
+        <p class="m-0 text-sm text-subtle" id="global-loading-help">Aguarde a conclusão do processamento. Não feche ou atualize esta página.</p>
     </div>
 </dialog>
 

@@ -1,0 +1,44 @@
+<article class="metric">
+    <div class="metric-title"><span>@Label</span><span class="symbol" aria-hidden="true">@Glyph</span></div>
+    <div class="metric-body"><strong>@Display</strong>
+        @if (Values.Count(v => v.HasValue) >= 2)
+        {
+            <svg viewBox="0 0 84 30" role="img" aria-label="@TrendLabel"><title>@TrendLabel</title>
+                <path d="@Path" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                @foreach (var p in Points) { <circle cx="@p.X" cy="@p.Y" r="2" fill="currentColor"/> }
+            </svg>
+        }
+    </div>
+    @if (Delta is decimal change) { <span class="delta">@change.ToString("+0.#;-0.#;0", Br)% <span>vs. mês anterior</span></span> }
+    <small>@Note</small>
+</article>
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Glyph { get; set; } = "";
+    [Parameter] public string Display { get; set; } = "";
+    [Parameter] public string Note { get; set; } = "";
+    [Parameter] public decimal?[] Values { get; set; } = [];
+    [Parameter] public bool Comparable { get; set; } = true;
+    private decimal? Delta => Comparable && Values.Length >= 2 && Values[^2] > 0 ? 100 * (Values[^1] - Values[^2]) / Values[^2] : null;
+    private string TrendLabel => "Série mensal · " + string.Join(" / ", Values.Select(v => Number(v)));
+    private string Path = "";
+    private List<(string X,string Y)> Points = [];
+    protected override void OnParametersSet()
+    {
+        Points.Clear();
+        var min = Values.Min() ?? 0;
+        var range = (Values.Max() ?? 0) - min;
+        var path = new System.Text.StringBuilder();
+        bool start = true;
+        for (var i = 0; i < Values.Length; i++)
+        {
+            if (Values[i] is not decimal v) { start = true; continue; }
+            var x = (3 + 77m * i / Math.Max(1, Values.Length - 1)).ToString("0.##", CultureInfo.InvariantCulture);
+            var y = (range == 0 ? 15 : 27 - (v-min) * 24 / range).ToString("0.##", CultureInfo.InvariantCulture);
+            Points.Add((x,y));
+            path.Append(start ? "M" : "L").Append(x).Append(' ').Append(y);
+            start = false;
+        }
+        Path = path.ToString();
+    }
+}

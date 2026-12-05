@@ -1,0 +1,40 @@
+<section class="matrix" aria-labelledby="matrix-heading">
+    <h2 id="matrix-heading">Matriz ABC × XYZ</h2>
+    <p>Impacto financeiro do período e criticidade atual do cadastro. Selecione uma célula para conferir os produtos.</p>
+    <table><thead><tr><th scope="col">Classe ABC</th><th scope="col">X · Baixa</th><th scope="col">Y · Média</th><th scope="col">Z · Alta</th></tr></thead>
+        <tbody>@foreach (var band in Result.Classes)
+        {
+            <tr><th scope="row">Classe @band.Class</th>
+            @foreach (var level in Levels)
+            {
+                var key = band.Class + level;
+                var count = _counts.GetValueOrDefault(key);
+                var strength = 6 + 26 * count / _peak;
+                <td><button type="button" data-cell="@key" disabled="@(count == 0)" aria-pressed="@(Selected == key ? "true" : "false")"
+                    aria-label="@($"{key}, {count} produtos")" style="@($"--shade:{strength}%")"
+                    @onclick="() => Select.InvokeAsync(key)"><span>@key</span><strong>@count.ToString("N0",Br)</strong></button></td>
+            }</tr>
+        }</tbody>
+    </table>
+    <div class="remaining">
+        @foreach (var key in Pending)
+        {
+            var count = _counts.GetValueOrDefault(key);
+            <button type="button" disabled="@(count == 0)" aria-pressed="@(Selected == key ? "true" : "false")" @onclick="() => Select.InvokeAsync(key)">@(key == "Sem XYZ" ? "Com ABC, sem XYZ" : key) · @count.ToString("N0",Br)</button>
+        }
+    </div>
+</section>
+@code {
+    [Parameter, EditorRequired] public AbcDashboardResult Result { get; set; } = null!;
+    [Parameter] public EventCallback<string> Select { get; set; }
+    [Parameter] public string Selected { get; set; } = "";
+    private static readonly string[] Levels = ["X", "Y", "Z"];
+    private static readonly string[] Pending = ["Sem ABC", "Sem XYZ"];
+    private Dictionary<string,int> _counts = [];
+    private int _peak;
+    protected override void OnParametersSet()
+    {
+        _counts = Result.Products.GroupBy(p => p.MatrixGroup).ToDictionary(g => g.Key, g => g.Count());
+        _peak = Math.Max(1, _counts.Where(k => !Pending.Contains(k.Key)).Select(k => k.Value).DefaultIfEmpty().Max());
+    }
+}

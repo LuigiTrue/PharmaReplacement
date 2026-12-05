@@ -10,14 +10,14 @@
 }
 else if (_profile is not null)
 {
-    <section class="app-grid-card user-settings-card mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <section class="ui-card grid gap-3">
         <div>
-            <h3 class="user-settings-title">Configurações do usuário</h3>
-            <p class="user-settings-description">Atualize seu perfil e solicite alteração de senha.</p>
+            <h3 class="ui-heading">Configurações do usuário</h3>
+            <p class="text-xs text-subtle">Atualize seu perfil e solicite alteração de senha.</p>
         </div>
 
-        <div class="user-settings-profile">
-            <div class="user-settings-avatar-preview">
+        <div class="grid items-start gap-4 sm:grid-cols-[auto_1fr]">
+            <div class="grid size-16 place-items-center overflow-hidden rounded-full bg-layer font-semibold [&>img]:size-full [&>img]:object-cover">
                 @if (!string.IsNullOrWhiteSpace(_avatarDataUrl))
                 {
                     <img src="@_avatarDataUrl" alt="Imagem do usuário" />
@@ -28,32 +28,32 @@ else if (_profile is not null)
                 }
             </div>
 
-            <div class="user-settings-form">
-                <label class="user-settings-field">
+            <div class="grid gap-3">
+                <label class="grid gap-1">
                     <span>Nome</span>
-                    <input class="user-settings-input" type="text" @bind="_name" @bind:event="oninput" />
+                    <input class="ui-input" type="text" @bind="_name" @bind:event="oninput" />
                 </label>
 
-                <label class="user-settings-field">
+                <label class="grid gap-1">
                     <span>Imagem do usuário</span>
-                    <InputFile class="user-settings-input" accept="image/png,image/jpeg,image/webp" OnChange="UploadAvatarAsync" />
+                    <InputFile class="ui-input" accept="image/png,image/jpeg,image/webp" OnChange="UploadAvatarAsync" />
                 </label>
 
-                <button type="button" class="user-settings-button" disabled="@_saving" @onclick="SaveProfileAsync">
+                <button type="button" class="ui-primary" disabled="@_saving" @onclick="SaveProfileAsync">
                     Salvar perfil
                 </button>
             </div>
         </div>
     </section>
 
-    <section class="app-grid-card user-settings-card mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <section class="ui-card grid gap-3">
         <div>
-            <h4 class="user-settings-section-title">Senha</h4>
-            <p class="user-settings-description">Solicite a alteração da sua senha para o administrador.</p>
+            <h4 class="ui-heading">Senha</h4>
+            <p class="text-xs text-subtle">Solicite a alteração da sua senha para o administrador.</p>
         </div>
 
         <button type="button"
-                class="user-settings-button"
+                class="ui-primary"
                 disabled="@(_saving || _profile.PasswordChangeRequested)"
                 @onclick="RequestPasswordChangeAsync">
             @(_profile.PasswordChangeRequested ? "Solicitação enviada" : "Solicitar alteração de senha")
@@ -62,35 +62,35 @@ else if (_profile is not null)
 
     @if (AuthService.IsAdmin)
     {
-        <section class="app-grid-card user-settings-card mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <section class="ui-card grid gap-3">
             <div>
-                <h4 class="user-settings-section-title">Solicitações de alteração de senha</h4>
-                <p class="user-settings-description">Defina a nova senha dos usuários que solicitaram alteração.</p>
+                <h4 class="ui-heading">Solicitações de alteração de senha</h4>
+                <p class="text-xs text-subtle">Defina a nova senha dos usuários que solicitaram alteração.</p>
             </div>
 
             @if (_passwordRequests.Count == 0)
             {
-                <p class="user-settings-description">Nenhuma solicitação pendente.</p>
+                <p class="text-xs text-subtle">Nenhuma solicitação pendente.</p>
             }
             else
             {
-                <div class="user-settings-requests">
+                <div class="grid gap-3">
                     @foreach (var request in _passwordRequests)
                     {
-                        <div class="user-settings-request">
-                            <div class="user-settings-request-user">
+                        <div class="ui-filters border-t border-edge pt-3">
+                            <div class="grid gap-1">
                                 <strong>@request.Name</strong>
                                 <small>@request.Username @(!string.IsNullOrWhiteSpace(request.Email) ? $"• {request.Email}" : "")</small>
                             </div>
 
-                            <input class="user-settings-input"
+                            <input class="ui-input"
                                    type="password"
                                    placeholder="Nova senha"
                                    value="@GetNewPassword(request.Username)"
                                    @oninput="eventArgs => SetNewPassword(request.Username, eventArgs.Value?.ToString() ?? string.Empty)" />
 
                             <button type="button"
-                                    class="user-settings-button"
+                                    class="ui-primary"
                                     disabled="@_saving"
                                     @onclick="() => ChangePasswordAsync(request.Username)">
                                 Alterar senha
@@ -104,12 +104,12 @@ else if (_profile is not null)
 
     @if (!string.IsNullOrWhiteSpace(_message))
     {
-        <p class="user-settings-message">@_message</p>
+        <p class="ui-notice">@_message</p>
     }
 }
 
 @code {
-    [SupplyParameterFromQuery] public bool AdminPasswordRequests { get; set; }
+    [Parameter] public bool AdminPasswordRequests { get; set; }
 
     private UserProfileSettings? _profile;
     private List<UserPasswordChangeRequest> _passwordRequests = new();

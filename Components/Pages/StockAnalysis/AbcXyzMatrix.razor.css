@@ -1,0 +1,11 @@
+.matrix{min-width:0;padding:clamp(.8rem,2vw,1.25rem);border:1px solid var(--app-border);border-radius:14px;background:var(--app-surface);color:var(--app-text);font-variant-numeric:tabular-nums}
+h2{margin:0;font-size:1.15rem;font-weight:650;letter-spacing:-.035em}p,th,.remaining{color:var(--app-text-muted);font-size:.8rem}
+table{width:100%;margin:.8rem 0;border-collapse:separate;border-spacing:.25rem;table-layout:fixed}
+th{font-weight:600;text-align:center}th:first-child{text-align:left;width:18%}td{padding:0}
+button{cursor:pointer;color:var(--app-text);border:1px solid var(--app-border);border-radius:7px;background:var(--app-surface-muted)}
+td button{display:grid;gap:.1rem;width:100%;text-align:left;padding:.55rem .75rem;background:color-mix(in srgb,var(--chart-entry) var(--shade),var(--app-surface))}
+td span{font-size:.72rem}td strong{font-size:1.2rem;line-height:1.2}
+button:disabled{background:var(--app-surface-muted);color:var(--app-text-muted);cursor:default}
+button[aria-pressed=true],button:focus-visible,button:enabled:hover{outline:2px solid var(--app-link);outline-offset:0}
+.remaining{display:flex;flex-wrap:wrap;gap:.45rem}.remaining button{padding:.3rem .6rem;font-size:.78rem}
+@media(max-width:480px){td button{padding:.4rem}th{font-size:.72rem}}

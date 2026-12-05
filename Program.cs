@@ -81,6 +81,7 @@ builder.Services.AddScoped<IStockExpiryRiskService, StockExpiryRiskService>();
 builder.Services.AddScoped<IStockTransferQueryService, StockTransferQueryService>();
 builder.Services.AddScoped<IConsumptionAnalysisService, ConsumptionAnalysisService>();
 builder.Services.AddScoped<IItemCatalogService, ItemCatalogService>();
+builder.Services.AddScoped<IExecutiveInventory, ExecutiveInventory>();
 builder.Services.AddScoped<IAbcConsumptionDashboard, AbcConsumptionDashboard>();
 builder.Services.AddScoped<IAbcClassificationService, AbcClassificationService>();
 builder.Services.AddScoped<IXyzCriticalityService, XyzCriticalityService>();

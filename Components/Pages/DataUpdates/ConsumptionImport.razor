@@ -1,41 +1,41 @@
-<div class="du-section-heading">
+<div class="ui-row">
     <div><h2>@Heading</h2><p>Selecione a competência para anexar os relatórios de atualização.</p></div>
-    <div class="du-filters">
-        <label class="du-control"><span>Ano de referência</span><select aria-label="Ano de referência" @bind="_year">@foreach (var year in Years) { <option value="@year">@year</option> }</select></label>
-        <label class="du-control"><span>Situação</span><select aria-label="Situação da atualização" @bind="_status"><option value="">Todos os meses</option><option value="pending">Necessita atualização</option><option value="imported">Importado</option></select></label>
+    <div class="ui-filters">
+        <label class="grid gap-1"><span>Ano de referência</span><select aria-label="Ano de referência" @bind="_year">@foreach (var year in Years) { <option value="@year">@year</option> }</select></label>
+        <label class="grid gap-1"><span>Situação</span><select aria-label="Situação da atualização" @bind="_status"><option value="">Todos os meses</option><option value="pending">Necessita atualização</option><option value="imported">Importado</option></select></label>
     </div>
 </div>
-<div class="du-summary">
-    <article><span><i class="bi bi-calendar3" aria-hidden="true"></i> Meses disponíveis</span><strong>@Months.Count</strong><small>Competências de @_year</small></article>
-    <article><span><i class="bi bi-check-circle" aria-hidden="true"></i> @ImportedLabel</span><strong>@Months.Count(m => Completed(m) is not null)</strong><small>Competências atualizadas</small></article>
-    <article><span><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Necessitam atualização</span><strong>@Months.Count(m => Completed(m) is null)</strong><small>Meses aguardando atualização</small></article>
+<div class="ui-metrics">
+    <article><span>Meses disponíveis</span><strong>@Months.Count</strong><small>Competências de @_year</small></article>
+    <article><span>@ImportedLabel</span><strong>@Months.Count(m => Completed(m) is not null)</strong><small>Competências atualizadas</small></article>
+    <article><span>Necessitam atualização</span><strong>@Months.Count(m => Completed(m) is null)</strong><small>Meses aguardando atualização</small></article>
 </div>
-<div class="du-calendar-note"><i class="bi bi-calendar-plus" aria-hidden="true"></i><span>O card de <strong>@CurrentMonth.ToString("MMMM/yyyy", Br)</strong> já está disponível. A próxima competência será liberada em <strong>@CurrentMonth.AddMonths(1).ToString("dd/MM/yyyy", Br)</strong>.</span></div>
-<div class="du-month-grid" aria-label="@($"Competências de {KindLabel(Kind)}")">
+<div class="ui-notice"><span>O card de <strong>@CurrentMonth.ToString("MMMM/yyyy", Br)</strong> já está disponível. A próxima competência será liberada em <strong>@CurrentMonth.AddMonths(1).ToString("dd/MM/yyyy", Br)</strong>.</span></div>
+<div class="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]" aria-label="@($"Competências de {KindLabel(Kind)}")">
     @foreach (var month in FilteredMonths)
     {
         var completed = Completed(month);
         var failed = LatestFailure(month);
-        <article @key="month" class="du-month-card @(completed is not null ? "is-imported" : "is-pending")" data-period="@month.ToString("yyyy-MM", CultureInfo.InvariantCulture)">
-            <div class="du-month-top"><span class="du-month-icon"><i class="bi @(completed is null ? "bi-calendar3" : "bi-calendar2-check")" aria-hidden="true"></i></span><span class="du-status @(completed is null ? "du-warning" : "du-success")"><i class="bi @(completed is null ? "bi-exclamation-circle" : "bi-check-circle-fill")" aria-hidden="true"></i>@(completed is null ? "Necessita atualização" : ImportedLabel)</span></div>
-            <div class="du-month-title"><h3>@month.ToString("MMMM", Br)</h3><span>@month.Year</span></div>
-            <p class="du-month-period">@month.ToString("dd/MM", Br) a @month.AddMonths(1).AddDays(-1).ToString("dd/MM/yyyy", Br)</p>
+        <article @key="month" class="ui-card grid content-start gap-3" data-period="@month.ToString("yyyy-MM", CultureInfo.InvariantCulture)">
+            <div class="ui-row"><span class="ui-badge @(completed is null ? "text-watch" : "text-healthy")">@(completed is null ? "Necessita atualização" : ImportedLabel)</span></div>
+            <div class="flex items-baseline gap-2 capitalize [&>span]:text-sm [&>span]:text-subtle"><h3>@month.ToString("MMMM", Br)</h3><span>@month.Year</span></div>
+            <p class="text-xs text-subtle">@month.ToString("dd/MM", Br) a @month.AddMonths(1).AddDays(-1).ToString("dd/MM/yyyy", Br)</p>
             @if (completed is not null)
             {
-                <div class="du-month-information"><span><i class="bi bi-filetype-csv" aria-hidden="true"></i>@completed.FileName</span><small>Última importação em @completed.RegisteredAt.ToString("dd/MM/yyyy 'às' HH:mm", Br)</small></div>
-                @if (CanImport) { <button type="button" class="du-secondary-button du-full-width" aria-label="@($"Atualizar relatórios de {month.ToString("MMMM/yyyy", Br)}")" @onclick="() => OnAttach.InvokeAsync(month)">Atualizar relatórios <i class="bi bi-paperclip" aria-hidden="true"></i></button> }
-                else { <button type="button" class="du-secondary-button du-full-width" @onclick="() => OnViewImport.InvokeAsync(completed.Id)">Ver importação <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button> }
+                <div class="grid min-w-0 gap-1 break-words border-t border-edge pt-3 text-sm"><span>@completed.FileName</span><small>Última importação em @completed.RegisteredAt.ToString("dd/MM/yyyy 'às' HH:mm", Br)</small></div>
+                @if (CanImport) { <button type="button" class="ui-button w-full!" aria-label="@($"Atualizar relatórios de {month.ToString("MMMM/yyyy", Br)}")" @onclick="() => OnAttach.InvokeAsync(month)">Atualizar relatórios</button> }
+                else { <button type="button" class="ui-button w-full!" @onclick="() => OnViewImport.InvokeAsync(completed.Id)">Ver importação</button> }
             }
             else
             {
-                <div class="du-month-information"><span>@(month == CurrentMonth ? "Competência em andamento" : "Atualização ainda não importada")</span><small>@(failed is null ? "Anexe os relatórios correspondentes a esta competência." : "A última tentativa falhou. Esta competência continua pendente.")</small></div>
-                @if (CanImport) { <button type="button" class="du-primary-button du-full-width" aria-label="@($"Anexar relatórios de {month.ToString("MMMM/yyyy", Br)}")" @onclick="() => OnAttach.InvokeAsync(month)"><i class="bi bi-paperclip" aria-hidden="true"></i> Anexar</button> }
-                else { <span class="du-readonly-label"><i class="bi bi-lock" aria-hidden="true"></i> Apenas consulta</span> }
+                <div class="grid min-w-0 gap-1 break-words border-t border-edge pt-3 text-sm"><span>@(month == CurrentMonth ? "Competência em andamento" : "Atualização ainda não importada")</span><small>@(failed is null ? "Anexe os relatórios correspondentes a esta competência." : "A última tentativa falhou. Esta competência continua pendente.")</small></div>
+                @if (CanImport) { <button type="button" class="ui-primary w-full!" aria-label="@($"Anexar relatórios de {month.ToString("MMMM/yyyy", Br)}")" @onclick="() => OnAttach.InvokeAsync(month)">Anexar</button> }
+                else { <span class="ui-badge">Apenas consulta</span> }
             }
         </article>
     }
 </div>
-@if (!FilteredMonths.Any()) { <p class="du-empty">Nenhuma competência corresponde à situação selecionada.</p> }
+@if (!FilteredMonths.Any()) { <p class="py-5 text-sm text-subtle">Nenhuma competência corresponde à situação selecionada.</p> }
 
 @code {
     [Parameter] public ImportKind Kind { get; set; } = ImportKind.Consumption;

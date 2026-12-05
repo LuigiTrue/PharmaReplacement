@@ -1,36 +1,14 @@
+@using Microsoft.AspNetCore.Components.Web
 @using Microsoft.FluentUI.AspNetCore.Components
 @implements IDialogContentComponent
 
-@if (Dialog != null)
-{
-<FluentDialogHeader ShowDismiss="true">
-    <FluentStack VerticalAlignment="VerticalAlignment.Center">
-        <FluentLabel Typo="Typography.PaneHeader">
-            @Dialog.Instance.Parameters.Title
-        </FluentLabel>
-    </FluentStack>
-</FluentDialogHeader>
-
- <section class="update-popup-body">
-     <InputFileComponent UploadId="stock-file-uploader"
-                         Title="Importar espelho de estoque"
-                         Description="Arraste aqui ou selecione o arquivo do espelho de estoque."
-                         Hint="Gere o espelho apenas dos estoques 996, 997, 999 e 1059." />
-</section>
-
-<FluentDialogFooter>
-    <FluentButton Appearance="Appearance.Neutral" OnClick="@CancelAsync">Fechar</FluentButton>
-</FluentDialogFooter>
-}
+<h2 class="ui-heading">Atualizar estoque</h2>
+<InputFileComponent UploadId="stock-file-uploader" Title="Importar espelho de estoque"
+                    Description="Arraste aqui ou selecione o arquivo do espelho de estoque."
+                    Hint="Gere o espelho apenas dos estoques 996, 997, 999 e 1059." />
+<footer class="mt-4 flex justify-end"><button type="button" data-dialog-close class="ui-button" @onclick="CancelAsync">Fechar</button></footer>
 
 @code {
-
-    [CascadingParameter]
-    public FluentDialog? Dialog { get; set; }
-
-    private async Task CancelAsync()
-    {
-        if (Dialog is not null)
-            await Dialog.CancelAsync();
-    }
+    [CascadingParameter] public Func<DialogResult, Task> CloseDialogAsync { get; set; } = null!;
+    private Task CancelAsync() => CloseDialogAsync(DialogResult.Cancel());
 }

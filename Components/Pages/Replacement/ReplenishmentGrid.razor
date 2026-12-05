@@ -9,13 +9,15 @@
 
 <PageTitle>Itens em estoque</PageTitle>
 
-<section class="app-grid-card stock-header mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+<div class="ui-page">
+
+<section class="ui-card ui-row">
     <div>
-        <h3>Itens em estoque</h3>
+        <h1>Itens em estoque</h1>
         <p>Consulte os itens registrados e atualize os saldos pelo espelho de estoque.</p>
     </div>
-    <button type="button" class="btn btn-primary" @onclick="OpenImportAsync">
-        <i class="bi bi-upload" aria-hidden="true"></i> Importar estoque
+    <button type="button" class="ui-primary" @onclick="OpenImportAsync">
+        Importar estoque
     </button>
 </section>
 
@@ -26,7 +28,7 @@
 else if (_loadError is not null)
 {
     <p role="alert">@_loadError</p>
-    <button type="button" class="btn btn-secondary" @onclick="LoadStockAsync">Tentar novamente</button>
+    <button type="button" class="ui-button" @onclick="LoadStockAsync">Tentar novamente</button>
 }
 else if (_products.Count == 0)
 {
@@ -34,8 +36,8 @@ else if (_products.Count == 0)
 }
 else
 {
-    <section class="app-grid-card stock-table-wrapper rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <table class="stock-table">
+    <section class="ui-card ui-table-scroll">
+        <table class="min-w-full">
             <caption>@_products.Count itens ativos cadastrados</caption>
             <thead>
                 <tr>
@@ -43,7 +45,7 @@ else
                     <th scope="col">Item</th>
                     <th scope="col">Tipo</th>
                     <th scope="col">Unidade</th>
-                    <th scope="col" class="stock-quantity">Saldo total</th>
+                    <th scope="col" class="text-right">Saldo total</th>
                 </tr>
             </thead>
             <tbody>
@@ -54,13 +56,14 @@ else
                         <td>@product.Name</td>
                         <td>@ItemTypeLabels.GetLabel(product.ItemType)</td>
                         <td>@product.Unit</td>
-                        <td class="stock-quantity">@product.TotalStock.ToString("N3")</td>
+                        <td class="text-right">@product.TotalStock.ToString("N3")</td>
                     </tr>
                 }
             </tbody>
         </table>
     </section>
 }
+</div>
 
 @code {
     private List<ProductStock> _products = new();

@@ -1,6 +1,6 @@
 @using System.Globalization
 
-<div class="consumption-bars">
+<div class="grid grid-cols-3 gap-2">
     @foreach (var month in Months)
     {
         var data = Consumption.GetValueOrDefault((Line.ItemId, month));
@@ -9,16 +9,16 @@
         var label = data == null ? $"{month.ToString("Y", Br)}, sem registros"
             : $"{month.ToString("Y", Br)}, {value} {Line.Unit}, {data.Days} de {DateTime.DaysInMonth(month.Year, month.Month)} dias registrados";
         var bottom = Percent(total < 0 ? _negativeRange + total : _negativeRange);
-        <span class="consumption-month" role="img" aria-label="@label" title="@label">
+        <span class="grid justify-items-center gap-1 whitespace-nowrap text-[.7rem]" role="img" aria-label="@label" title="@label">
             <span aria-hidden="true">@value</span>
-            <span class="bar-track" aria-hidden="true">
+            <span class="relative block h-6 w-full" aria-hidden="true">
                 @if (_negativeRange > 0)
                 {
-                    <span class="bar-baseline" style="bottom:@(Percent(_negativeRange))%"></span>
+                    <span class="absolute inset-x-0 border-t border-subtle opacity-50" style="bottom:@(Percent(_negativeRange))%"></span>
                 }
                 @if (data != null)
                 {
-                    <span class="bar @(data.Partial ? "partial" : null) @(total == 0 ? "zero" : null)"
+                    <span class="absolute inset-x-1/4 min-h-px rounded-sm bg-series @(data.Partial ? "bg-[repeating-linear-gradient(135deg,var(--chart-entry)_0_2px,transparent_2px_4px)] bg-transparent! ring-1 ring-inset ring-series" : null) @(total == 0 ? "min-h-[3px]" : null)"
                           style="bottom:@(bottom)%;height:@(Percent(Math.Abs(total)))%"></span>
                 }
             </span>

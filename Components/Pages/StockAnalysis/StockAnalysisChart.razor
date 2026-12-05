@@ -40,7 +40,7 @@
                         }
                         else
                         {
-                            <rect x="@F(X(index) - BarWidth / 2)" y="@F(Math.Min(y, Y(0)))" width="@F(BarWidth)" height="@F(Math.Abs(Y(0) - y))" rx="2" fill="@series.Color" />
+                            <rect x="@F(BarX(index, series))" y="@F(Math.Min(y, Y(0)))" width="@F(Math.Max(1, BarWidth / BarCount - (BarCount > 1 ? 2 : 0)))" height="@F(Math.Abs(Y(0) - y))" rx="2" fill="@series.Color" />
                         }
                     }
                 }
@@ -51,7 +51,7 @@
                     {
                         <g><text x="@F(X(index))" y="263" text-anchor="middle" class="sa-axis sa-axis-x">@Labels[index]</text></g>
                     }
-                    <rect class="sa-chart-hit" x="@F(X(index) - Slot / 2)" y="@F(Top)" width="@F(Slot)" height="@F(PlotHeight)" fill="transparent" tabindex="0" aria-label="@Tooltip(index)" @onmouseenter="() => _hoverIndex = point" @onfocus="() => _hoverIndex = point" @onblur="ClearHover">
+                    <rect class="sa-chart-hit" x="@F(X(index) - Slot / 2)" y="@F(Top)" width="@F(Slot)" height="@F(PlotHeight)" fill="transparent" tabindex="0" aria-label="@Tooltip(index)" @onclick="() => _hoverIndex = point" @onmouseenter="() => _hoverIndex = point" @onfocus="() => _hoverIndex = point" @onblur="ClearHover">
                         <title>@Tooltip(index)</title>
                     </rect>
                 }
@@ -78,6 +78,7 @@
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public string YLabel { get; set; } = "Quantidade";
     [Parameter] public string XLabel { get; set; } = "Período";
+    [Parameter] public bool CompactAxis { get; set; }
     [Parameter] public bool Financial { get; set; }
     [Parameter] public IReadOnlyList<string> Labels { get; set; } = [];
     [Parameter] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
@@ -87,6 +88,9 @@
     private decimal _min, _max;
     private double Slot => PlotWidth / Math.Max(1, Labels.Count);
     private double BarWidth => Math.Min(64, Slot * 0.65);
+    private int BarCount => Math.Max(1, Series.Count(s => !s.IsLine));
+    private double BarX(int index, ChartSeries series) => X(index) - BarWidth / 2 +
+        BarWidth / BarCount * Series.TakeWhile(s => s != series).Count(s => !s.IsLine);
     private double X(int index) => Left + Slot * (index + 0.5);
     private double Y(decimal value) => Top + (double)((_max - value) / (_max - _min)) * PlotHeight;
     private string LinePath(ChartSeries series)
@@ -103,7 +107,14 @@
     }
     private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
     private string FormatValue(decimal? value) => value.HasValue ? (Financial ? Money(value) : Number(value)) : "Indisponível";
-    private string AxisValue(decimal value) => Financial ? Money(value) : Number(value);
+    private string AxisValue(decimal value)
+    {
+        if (!CompactAxis) return Financial ? Money(value) : Number(value);
+        var amount = Math.Abs(value);
+        if (amount >= 1_000_000) return (value / 1_000_000).ToString("0.##", Br) + " mi";
+        if (amount >= 1_000) return (value / 1_000).ToString("0.##", Br) + " mil";
+        return value.ToString("0.##", Br);
+    }
     private string Tooltip(int index) => Labels[index] + ": " + string.Join("; ", Series.Where(s => index < s.Values.Count).Select(s => s.Name + " " + FormatValue(s.Values[index])));
     private void ClearHover() => _hoverIndex = null;
     protected override void OnParametersSet()
@@ -112,6 +123,13 @@
         _min = values.Min();
         _max = values.Max();
         if (_min == _max) _max = 1m;
+        if (CompactAxis && _min == 0)
+        {
+            var step = _max / 4;
+            var scale = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)step)));
+            var tick = new decimal[] { 1, 2, 2.5m, 5, 7.5m, 10 }.First(n => n * scale >= step);
+            _max = 4 * tick * scale;
+        }
         _hoverIndex = null;
     }
 }

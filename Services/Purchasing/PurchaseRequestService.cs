@@ -132,6 +132,14 @@ public sealed partial class PurchaseRequestService(IDbContextFactory<AppDbContex
         if (string.IsNullOrWhiteSpace(actor)) throw new InvalidOperationException("Responsável pela conferência indisponível.");
         evidence.By = actor;
         evidence.At = clock.GetUtcNow();
+        evidence.BookQuantityAtCount = null;
+        if (evidence.StockChecked && evidence.ReplaceStock)
+        {
+            var day = LocalDate(evidence.At.Value).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            evidence.BookQuantityAtCount = await db.StockBalances
+                .Where(b => b.ItemId == item && b.Batch.Validity >= day && b.Quantity > 0)
+                .SumAsync(b => b.Quantity);
+        }
         var line = await db.Set<PurchaseLine>().SingleAsync(l => l.RequestId == id && l.ItemId == item);
         var config = await Product(db, item);
         var previous = Read<BuyerEvidence>(line.Evidence);

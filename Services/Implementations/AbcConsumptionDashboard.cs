@@ -50,6 +50,7 @@ public sealed class AbcConsumptionDashboard(IDbContextFactory<AppDbContext> fact
                     select new AbcMonthSource(m.Item.Code, m.Item.Name, m.Item.ItemType, new DateOnly(m.Year, m.Month, 1),
                         m.TotalQuantity, m.IsComplete, m.Item.Unit, p.UnitPurchasePrice, p.ReportMonth)
                     {
+                        Criticality = m.Item.CriticalityChanges.OrderByDescending(h => h.Version).Select(h => h.Criticality).FirstOrDefault(),
                         MillilitersPerPackage = m.Item.CatalogSettings!.MillilitersPerPackage,
                         Receipts = receipts.Where(e => e.ItemId == m.ItemId && e.EntryDate.Year == m.Year && e.EntryDate.Month == m.Month
                                 && (p.UnitPurchasePrice == null || p.UnitPurchasePrice <= 0 || p.ReportMonth == null || p.ReportMonth != p.ReferenceMonth))
@@ -68,7 +69,7 @@ public sealed class AbcConsumptionDashboard(IDbContextFactory<AppDbContext> fact
         {
             var byMonth = group.ToDictionary(r => r.Month);
             return new AbcProduct(group.Key, group.First().Name, months.Select(m => byMonth.TryGetValue(m, out var row)
-                ? Detail(row) : new AbcMonthDetail(m, null, null, null, null, null, "Sem registro de consumo")).ToArray());
+                ? Detail(row) : new AbcMonthDetail(m, null, null, null, null, null, "Sem registro de consumo")).ToArray()) { Criticality = group.First().Criticality };
         }).OrderByDescending(p => p.Value).ThenBy(p => p.Code, StringComparer.Ordinal).ToArray();
         // Devoluções reduzem o valor do produto ao longo do período. Saldos líquidos credores
         // permanecem auditáveis, fora do denominador da curva de consumo positivo.

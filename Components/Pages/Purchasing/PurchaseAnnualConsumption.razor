@@ -1,37 +1,37 @@
 @using System.Globalization
 @using RepyPharma.Models.Purchasing
 
-<section class="year-chart" aria-label="@($"Consumo mensal de {Line.Name} em {Calculation.Reference.Year}")">
+<section class="ui-card grid gap-3 [&>header]:ui-row [&>footer]:flex [&>footer]:flex-wrap [&>footer]:gap-3 [&>footer]:text-xs [&>footer]:text-subtle [&_i]:inline-block [&_i]:size-2.5 [&_i]:rounded-sm [&_i]:bg-series" aria-label="@($"Consumo mensal de {Line.Name} em {Calculation.Reference.Year}")">
     <header><div><h3>Consumo anual</h3><p>Janeiro a dezembro de @Calculation.Reference.Year · @Line.Unit</p></div>
-        <div class="year-total"><span>Total registrado</span><strong>@(_months.Any(m => m.Days > 0) ? Number(_months.Sum(m => m.Total)) : "—") <small>@Line.Unit</small></strong></div>
+        <div class="grid text-right [&>span]:text-xs [&>strong]:text-lg"><span>Total registrado</span><strong>@(_months.Any(m => m.Days > 0) ? Number(_months.Sum(m => m.Total)) : "—") <small>@Line.Unit</small></strong></div>
     </header>
-    <div class="year-scroll">
-        <div class="year-axis" aria-hidden="true"><span>@Number(_range - _negative)</span><span>@Number(-_negative)</span></div>
-        <div class="year-plot" style="--baseline:@(Percent(_negative))%">
+    <div class="flex gap-2 overflow-x-auto">
+        <div class="mt-1 flex h-[118px] flex-col justify-between text-right text-[.65rem] text-subtle" aria-hidden="true"><span>@Number(_range - _negative)</span><span>@Number(-_negative)</span></div>
+        <div class="grid min-w-[420px] flex-1 grid-cols-12" style="--baseline:@(Percent(_negative))%">
             @foreach (var month in _months)
             {
                 var bottom = Percent(month.Total < 0 ? _negative + month.Total : _negative);
-                <button type="button" class="month @(month == _active ? "active" : null)" aria-label="@Describe(month)"
+                <button type="button" class="grid gap-1 rounded border-0 py-1 text-center hover:bg-layer @(month == _active ? "bg-layer" : "bg-transparent")" aria-label="@Describe(month)"
                         @onmouseenter="() => _active = month" @onfocus="() => _active = month" @onclick="() => _active = month">
-                    <span class="month-track" aria-hidden="true">
+                    <span class="relative block h-[118px] bg-[repeating-linear-gradient(to_top,var(--app-border)_0_1px,transparent_1px_25%)] before:absolute before:inset-x-0 before:bottom-[var(--baseline)] before:border-t before:border-subtle" aria-hidden="true">
                         @if (month.Days > 0)
                         {
-                            <span class="month-bar @(month.Partial ? "partial" : null) @(month.Total == 0 ? "zero" : null) @(month.Total < 0 ? "negative" : null)"
+                            <span class="absolute inset-x-[23%] mx-auto min-h-[2px] max-w-[52px] rounded bg-series @(month.Partial ? "bg-[repeating-linear-gradient(135deg,var(--chart-entry)_0_2px,transparent_2px_4px)] bg-transparent! ring-1 ring-inset ring-series" : null) @(month.Total == 0 ? "min-h-[3px]" : null)"
                                   style="bottom:@(bottom)%;height:@(Percent(Math.Abs(month.Total)))%"></span>
                         }
-                        else { <span class="month-empty" style="bottom:var(--baseline)" aria-hidden="true">@(month.Start > Calculation.Reference ? "·" : "—")</span> }
+                        else { <span class="absolute inset-x-0 text-subtle" style="bottom:var(--baseline)" aria-hidden="true">@(month.Start > Calculation.Reference ? "·" : "—")</span> }
                     </span>
-                    <span class="month-label">@month.Start.ToString("MMM", Br).TrimEnd('.')</span>
-                </button>
+                    <span class="text-[.7rem] text-subtle">@month.Start.ToString("MMM", Br).TrimEnd('.')</span>
+               </button>
             }
         </div>
     </div>
     @if (_active != null)
     {
-        <p class="month-readout" role="status"><strong>@_active.Start.ToString("MMMM", Br)</strong>
+        <p class="flex flex-wrap gap-2" role="status"><strong>@_active.Start.ToString("MMMM", Br)</strong>
             <span>@MonthSummary(_active)</span></p>
     }
-    <footer><span><i></i> Completo</span><span><i class="partial"></i> Parcial</span><span>— Sem registro</span><span>· Após a referência</span></footer>
+    <footer><span><i></i> Completo</span><span><i class="bg-[repeating-linear-gradient(135deg,var(--chart-entry)_0_2px,transparent_2px_4px)] bg-transparent! ring-1 ring-inset ring-series"></i> Parcial</span><span>— Sem registro</span><span>· Após a referência</span></footer>
 </section>
 
 @code {

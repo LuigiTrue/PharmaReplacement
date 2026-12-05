@@ -6,44 +6,44 @@
 @inject ILogger<FollowingSignInDanfe> Logger
 @implements IDisposable
 
-<section class="following-registration app-grid-card mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+<section class="ui-page ui-card"
          aria-labelledby="following-form-title" aria-busy="@(_saving || _isLoadingLookups)">
     <h4 id="following-form-title">Cadastrar Nota Fiscal</h4>
-    <p class="following-form-description">Informe os dados da nota e selecione o fornecedor e a cotação. Campos com * são obrigatórios.</p>
+    <p class="text-xs text-subtle">Informe os dados da nota e selecione o fornecedor e a cotação. Campos com * são obrigatórios.</p>
 
     @if (_isLoadingLookups)
     {
-        <p role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Carregando fornecedores e cotações...</p>
+        <p role="status"><span class="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true"></span> Carregando fornecedores e cotações...</p>
     }
     else if (_lookupErrorMessage is not null)
     {
-        <p class="following-form-error" role="alert">@_lookupErrorMessage</p>
-        <button type="button" class="btn following-form-clear mb-3" disabled="@_saving" @onclick="LoadLookupsAsync">Tentar novamente</button>
+        <p class="text-risk" role="alert">@_lookupErrorMessage</p>
+        <button type="button" class="ui-button mb-3" disabled="@_saving" @onclick="LoadLookupsAsync">Tentar novamente</button>
     }
 
     @if (!string.IsNullOrEmpty(_successMessage))
     {
-        <p class="following-form-success" role="status">@_successMessage</p>
+        <p class="text-healthy" role="status">@_successMessage</p>
     }
     @if (!string.IsNullOrEmpty(_errorMessage))
     {
-        <p class="following-form-error" role="alert">@_errorMessage</p>
+        <p class="text-risk" role="alert">@_errorMessage</p>
     }
 
     <EditForm @key="_form" @ref="_editForm" Model="_form" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmit" FormName="following-danfe" novalidate>
         <DataAnnotationsValidator />
         <ValidationSummary />
-        <fieldset class="following-form-fields" disabled="@_saving">
+        <fieldset class="min-w-0" disabled="@_saving">
             <legend>Dados da nota fiscal</legend>
-            <div class="following-form-grid">
-                <div class="following-form-field">
+            <div class="ui-fields">
+                <div class="grid gap-1">
                     <label for="following-number">Número da NF *</label>
                     <InputText id="following-number" @bind-Value="_form.DanfeNumber" maxlength="255" aria-required="true" />
                     <ValidationMessage For="@(() => _form.DanfeNumber)" />
                 </div>
-                <div class="following-form-field">
+                <div class="grid gap-1">
                     <label for="following-supplier">Fornecedor *</label>
-                    <div class="following-form-select-row">
+                    <div class="flex items-center gap-2">
                         <InputSelect id="following-supplier" @bind-Value="_form.SupplierId" disabled="@(_isLoadingLookups || _lookupErrorMessage is not null || _suppliers.Count == 0)" aria-required="true">
                             <option value="">Selecione o fornecedor</option>
                             @foreach (var supplier in _suppliers)
@@ -51,10 +51,9 @@
                                 <option value="@supplier.Id">@supplier.Name</option>
                             }
                         </InputSelect>
-                        <button type="button" class="following-lookup-add" title="Cadastrar fornecedor" aria-label="Cadastrar fornecedor"
+                        <button type="button" class="ui-button" title="Cadastrar fornecedor" aria-label="Cadastrar fornecedor"
                                 disabled="@(_saving || _isLoadingLookups || _lookupDialogOpen)" @onclick="OpenSupplierDialogAsync">
-                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                        </button>
+                            <span aria-hidden="true">+</span></button>
                     </div>
                     @if (!_isLoadingLookups && _lookupErrorMessage is null && _suppliers.Count == 0)
                     {
@@ -62,9 +61,9 @@
                     }
                     <ValidationMessage For="@(() => _form.SupplierId)" />
                 </div>
-                <div class="following-form-field">
+                <div class="grid gap-1">
                     <label for="following-quotation">Cotação *</label>
-                    <div class="following-form-select-row">
+                    <div class="flex items-center gap-2">
                         <InputSelect id="following-quotation" @bind-Value="_form.QuotationId" disabled="@(_isLoadingLookups || _lookupErrorMessage is not null || _quotations.Count == 0)" aria-required="true">
                             <option value="">Selecione a cotação</option>
                             @foreach (var quotation in _quotations)
@@ -72,10 +71,9 @@
                                 <option value="@quotation.Id">@quotation.QuotationNumber</option>
                             }
                         </InputSelect>
-                        <button type="button" class="following-lookup-add" title="Cadastrar cotação" aria-label="Cadastrar cotação"
+                        <button type="button" class="ui-button" title="Cadastrar cotação" aria-label="Cadastrar cotação"
                                 disabled="@(_saving || _isLoadingLookups || _lookupDialogOpen)" @onclick="OpenQuotationDialogAsync">
-                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                        </button>
+                            <span aria-hidden="true">+</span></button>
                     </div>
                     @if (!_isLoadingLookups && _lookupErrorMessage is null && _quotations.Count == 0)
                     {
@@ -83,12 +81,12 @@
                     }
                     <ValidationMessage For="@(() => _form.QuotationId)" />
                 </div>
-                <div class="following-form-field">
+                <div class="grid gap-1">
                     <label for="following-value">Valor (R$) *</label>
                     <InputNumber id="following-value" @bind-Value="_form.Value" min="0" step="0.01" placeholder="0,00" aria-required="true" ParsingErrorMessage="Informe um valor válido para {0}." DisplayName="valor da nota" />
                     <ValidationMessage For="@(() => _form.Value)" />
                 </div>
-                <div class="following-form-field">
+                <div class="grid gap-1">
                     <label for="following-items">Quantidade de itens *</label>
                     <InputNumber id="following-items" @bind-Value="_form.ItemsQuantity" min="0" step="1" aria-required="true" ParsingErrorMessage="Informe um número inteiro válido para {0}." DisplayName="quantidade de itens" />
                     <ValidationMessage For="@(() => _form.ItemsQuantity)" />
@@ -96,20 +94,20 @@
             </div>
         </fieldset>
 
-        <fieldset class="following-form-fields" disabled="@_saving">
+        <fieldset class="min-w-0" disabled="@_saving">
             <legend>Recebimento e vencimento</legend>
-            <div class="following-form-grid following-form-receipt-grid">
-                <div class="following-form-field">
+            <div class="ui-fields">
+                <div class="grid gap-1">
                     <label for="following-receiver">Responsável pelo recebimento</label>
                     <InputText id="following-receiver" @bind-Value="_form.UserReceiver" maxlength="255" />
                     <ValidationMessage For="@(() => _form.UserReceiver)" />
                 </div>
-                <div class="following-form-field">
+                <div class="grid gap-1">
                     <label for="following-received">Data de recebimento</label>
                     <InputDate id="following-received" @bind-Value="_form.ReceivedAt" @bind-Value:after="OnReceivedDateChanged" ParsingErrorMessage="Informe uma data de recebimento válida." />
                     <ValidationMessage For="@(() => _form.ReceivedAt)" />
                 </div>
-                <div class="following-form-field">
+                <div class="grid gap-1">
                     <label for="following-due">Data de vencimento</label>
                     <InputDate id="following-due" @bind-Value="_form.PaymentDueAt"
                                min="@(_form.ReceivedAt?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))"
@@ -119,81 +117,27 @@
             </div>
         </fieldset>
 
-        <fieldset class="following-form-fields" disabled="@_saving">
+        <fieldset class="min-w-0" disabled="@_saving">
             <legend>Características da nota</legend>
-            <div class="following-form-checklist">
-                <label class="following-form-check"><InputCheckbox @bind-Value="_form.IsThermolabile" /> Contém produtos termolábeis</label>
-                <label class="following-form-check"><InputCheckbox @bind-Value="_form.ContainsPurchase" /> Contém compra</label>
-                <label class="following-form-check"><InputCheckbox @bind-Value="_form.Boleto" /> Possui boleto</label>
+            <div class="grid gap-3">
+                <label class="inline-flex items-center gap-1.5"><InputCheckbox @bind-Value="_form.IsThermolabile" /> Contém produtos termolábeis</label>
+                <label class="inline-flex items-center gap-1.5"><InputCheckbox @bind-Value="_form.ContainsPurchase" /> Contém compra</label>
+                <label class="inline-flex items-center gap-1.5"><InputCheckbox @bind-Value="_form.Boleto" /> Possui boleto</label>
             </div>
         </fieldset>
 
-        <div class="following-form-actions">
-            <button type="submit" class="btn btn-primary" disabled="@(!CanSubmit)">
+        <div class="flex flex-wrap justify-end gap-2 border-t border-edge pt-3">
+            <button type="submit" class="ui-primary" disabled="@(!CanSubmit)">
                 @if (_saving)
                 {
-                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span class="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true"></span>
                 }
                 @(_saving ? "Cadastrando..." : "Cadastrar Nota Fiscal")
-            </button>
-            <button type="button" class="btn following-form-clear" disabled="@_saving" @onclick="ClearForm">Limpar formulário</button>
+           </button>
+            <button type="button" class="ui-button" disabled="@_saving" @onclick="ClearForm">Limpar formulário</button>
         </div>
     </EditForm>
 </section>
-
-<style>
-    .following-registration h4 { margin: 0; color: var(--app-text, #221A3D); font-size: 1rem; font-weight: 700; }
-    .following-registration .following-form-description,
-    .following-registration small { color: var(--app-text-muted, #5F5A78); font-size: .9rem; }
-    .following-registration .following-form-description { margin: .5rem 0 1rem; }
-    .following-registration .following-form-fields { min-width: 0; margin: 0 0 1.5rem; padding: 0; border: 0; }
-    .following-registration legend { float: none; width: auto; margin: 0 0 1rem; padding: 0; font-size: .95rem; font-weight: 700; }
-    .following-registration .following-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
-    .following-registration .following-form-receipt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .following-registration .following-form-field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
-    .following-registration .following-form-select-row { display: flex; align-items: center; gap: .5rem; }
-    .following-registration .following-form-select-row select { flex: 1; min-width: 0; }
-    .following-registration .following-lookup-add {
-        display: inline-flex; align-items: center; justify-content: center; flex: 0 0 2.5rem;
-        width: 2.5rem; height: 2.5rem; padding: 0; border: 1px solid var(--app-border, #E5DFF0); border-radius: 7px;
-        background: var(--app-surface, #FFFFFF); color: var(--app-link, #3320C9); cursor: pointer;
-    }
-    .following-registration .following-lookup-add:hover:not(:disabled) { background: var(--app-surface-muted, #F5F0FA); }
-    .following-registration .following-lookup-add:focus-visible { outline: 2px solid var(--app-link, #3320C9); outline-offset: 2px; }
-    .following-registration label { color: var(--app-text, #221A3D); font-size: .9rem; font-weight: 600; }
-    .following-registration .following-form-field input,
-    .following-registration select {
-        width: 100%; min-height: 2.5rem; border: 1px solid var(--app-border, #E5DFF0); border-radius: 7px;
-        padding: .55rem .65rem; background: var(--app-surface, #FFFFFF); color: var(--app-text, #221A3D); font-size: .9rem;
-    }
-    .following-registration input:focus-visible,
-    .following-registration select:focus-visible { outline: 2px solid var(--app-link, #3320C9); outline-offset: 2px; }
-    .following-registration .following-form-check { display: flex; align-items: center; gap: .5rem; min-height: 2.5rem; }
-    .following-registration .following-form-checklist {
-        display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.5rem; width: fit-content; max-width: 100%;
-        padding: 1rem; border: 1px solid var(--app-border, #E5DFF0); border-radius: 8px; background: var(--app-surface-muted, #F5F0FA);
-    }
-    .following-registration .following-form-checklist .following-form-check { min-height: auto; margin: 0; }
-    .following-registration input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--app-link, #3320C9); }
-    .following-registration .following-form-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
-    .following-registration .following-form-clear { border: 1px solid var(--app-border, #E5DFF0); color: var(--app-text, #221A3D); }
-    .following-registration .following-form-notice { color: var(--app-text-muted, #5F5A78); }
-    .following-registration .following-form-error { color: #C0392B; }
-    .following-registration .following-form-success { color: #18794E; }
-    .theme-dark .following-registration .following-form-error { color: #FDA4AF; }
-    .theme-dark .following-registration .following-form-success { color: #86EFAC; }
-    .following-registration button:disabled,
-    .following-registration select:disabled { opacity: .6; cursor: not-allowed; }
-    @@media (max-width: 900px) {
-        .following-registration .following-form-receipt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .following-registration .following-form-receipt-grid > :first-child { grid-column: 1 / -1; }
-    }
-    @@media (max-width: 640px) {
-        .following-registration .following-form-receipt-grid { grid-template-columns: 1fr; }
-        .following-registration .following-form-actions { flex-direction: column; }
-        .following-registration .following-form-actions button { width: 100%; }
-    }
-</style>
 
 @code {
     private IReadOnlyList<Supplier> _suppliers = [];
@@ -224,7 +168,7 @@
         PreventDismissOnOverlayClick = true,
         ShowDismiss = false,
         PrimaryAction = null,
-        SecondaryAction = 
+        SecondaryAction =
         null
     };
 
@@ -410,8 +354,8 @@
         {
             await DialogService.ShowSuccessAsync(
                 "Nota fiscal cadastrada com sucesso.",
-                "OK",
-                "Cadastro concluído");
+                title: "Cadastro concluído",
+                primaryText: "OK");
         }
         catch (Exception exception)
         {

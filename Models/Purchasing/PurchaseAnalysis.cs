@@ -92,6 +92,7 @@ public sealed class BuyerEvidence
     public bool OrdersChecked { get; set; }
     public bool StockChecked { get; set; }
     public bool ReplaceStock { get; set; }
+    public decimal? BookQuantityAtCount { get; set; }
     public List<VerifiedLot> Lots { get; set; } = [];
     public List<ConfirmedReceipt> Receipts { get; set; } = [];
     public DateOnly? StockoutFrom { get; set; }
